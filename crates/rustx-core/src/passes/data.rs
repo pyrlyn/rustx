@@ -167,7 +167,14 @@ fn expand_struct(item: &mut ItemStruct, declared: &HashSet<String>) -> syn::Resu
             "a tuple struct"
         };
         let msg = format!("`#[data]` needs a struct with named fields, not {kind}");
-        return Err(syn::Error::new(span, msg));
+        let shape = syn::Error::new(span, msg);
+        return Err(match errors {
+            Some(mut earlier) => {
+                earlier.combine(shape);
+                earlier
+            }
+            None => shape,
+        });
     };
     let fields: Vec<DataField> = named
         .named
@@ -394,6 +401,22 @@ mod tests {
         ] {
             assert_eq!(errors(quote! { #[data #flags] struct S { a: u8 } }), [msg]);
         }
+    }
+
+    #[test]
+    fn wrong_shape_preserves_earlier_attribute_errors() {
+        assert_eq!(
+            errors(quote! {
+                #[data(nope)]
+                #[data]
+                struct S(u8);
+            }),
+            [
+                "`#[data]` is given twice",
+                "unknown `#[data]` flag; expected `setters`, `with` or `builder`",
+                "`#[data]` needs a struct with named fields, not a tuple struct",
+            ]
+        );
     }
 
     #[test]

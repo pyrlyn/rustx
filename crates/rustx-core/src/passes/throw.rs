@@ -44,7 +44,6 @@
 //! - A value that starts with punctuation or a group (`throw &e`, `throw (e)`) is not sugar,
 //!   since the same tokens are valid Rust; start it with a name or a literal.
 //! - Like `var`, a macro whose input has `throw <name>` gets the rewrite, or the error.
-//! - A match arm pattern with a leading `|` (`| A | B => ..`) is read as a closure.
 
 use std::mem;
 
@@ -244,8 +243,11 @@ fn next_closure(seq: &[TokenTree], i: usize, state: Closure) -> Closure {
 }
 
 /// Whether the `|` at `i` opens a closure's parameters rather than being an operator or a
-/// pattern alternative, judged by the token before it.
+/// pattern alternative, judged by the token before it and by whether a top-level `=>` follows.
 fn opens_closure(seq: &[TokenTree], i: usize) -> bool {
+    if has_match_arm_arrow(seq, i + 1) {
+        return false;
+    }
     match i.checked_sub(1).map(|before| &seq[before]) {
         None => true,
         Some(TokenTree::Punct(p)) => p.as_char() != '?',
@@ -256,6 +258,20 @@ fn opens_closure(seq: &[TokenTree], i: usize) -> bool {
         }
         Some(TokenTree::Literal(_)) => false,
     }
+}
+
+/// Whether a top-level `=>` appears before the next `,` or `;`, indicating a match-arm pattern
+/// rather than a closure.
+fn has_match_arm_arrow(seq: &[TokenTree], start: usize) -> bool {
+    for at in start..seq.len() {
+        if is_punct(&seq[at], ',') || is_punct(&seq[at], ';') {
+            return false;
+        }
+        if is_joint(&seq[at], '=') && seq.get(at + 1).is_some_and(|next| is_punct(next, '>')) {
+            return true;
+        }
+    }
+    false
 }
 
 fn thrown(span: Span, form: Form, value: &[TokenTree]) -> TokenStream {
@@ -435,6 +451,34 @@ mod tests {
                             return ::core::result::Result::Err(::core::convert::Into::into(E::Zero))
                         })
                     }
+                }
+            })
+        );
+    }
+
+    #[test]
+    fn match_arms_with_leading_pipe_keep_the_throws_form() {
+        assert_eq!(
+            expand(quote! {
+                fn f(x: u8) -> u8 throws E {
+                    match x {
+                        | 0 => throw E::Zero,
+                        | 1 | 2 => throw E::Small,
+                        | n if n > 10 => { throw E::Big }
+                        _ => x,
+                    }
+                }
+            }),
+            reprint(quote! {
+                fn f(x: u8) -> ::core::result::Result<u8, E> {
+                    ::core::result::Result::Ok(match x {
+                        | 0 => return ::core::result::Result::Err(::core::convert::Into::into(E::Zero)),
+                        | 1 | 2 => return ::core::result::Result::Err(::core::convert::Into::into(E::Small)),
+                        | n if n > 10 => {
+                            return ::core::result::Result::Err(::core::convert::Into::into(E::Big))
+                        }
+                        _ => x,
+                    })
                 }
             })
         );
