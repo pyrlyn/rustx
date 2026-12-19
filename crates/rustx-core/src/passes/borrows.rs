@@ -124,12 +124,18 @@ fn is_borrows(attr: &Attribute) -> bool {
 
 /// The span of `#[borrows]` on a type, or the reason the type cannot take it.
 fn marker(attrs: &[Attribute], ident: &Ident, generics: &Generics) -> syn::Result<Option<Span>> {
-    let Some(attr) = attrs.iter().find(|attr| is_borrows(attr)) else {
+    let mut found = attrs.iter().filter(|attr| is_borrows(attr));
+    let Some(attr) = found.next() else {
         return Ok(None);
     };
+    let mut errors = None;
+    for again in found {
+        let err = syn::Error::new(again.path().span(), "`#[borrows]` is given twice");
+        combine(&mut errors, err);
+    }
     if !matches!(attr.meta, Meta::Path(_)) {
         let msg = "`#[borrows]` takes no arguments";
-        return Err(syn::Error::new_spanned(&attr.meta, msg));
+        combine(&mut errors, syn::Error::new_spanned(&attr.meta, msg));
     }
     if let Some(param) = generics.lifetimes().next() {
         let msg = format!(
@@ -137,7 +143,10 @@ fn marker(attrs: &[Attribute], ident: &Ident, generics: &Generics) -> syn::Resul
              a type with several lifetimes keeps explicit parameters",
             param.lifetime
         );
-        return Err(syn::Error::new_spanned(&param.lifetime, msg));
+        combine(&mut errors, syn::Error::new_spanned(&param.lifetime, msg));
+    }
+    if let Some(err) = errors {
+        return Err(err);
     }
     Ok(Some(attr.path().span()))
 }
@@ -467,6 +476,14 @@ mod tests {
             found[0].starts_with(
                 "`#[borrows]` adds exactly one lifetime, and `S` already declares `'a`"
             )
+        );
+    }
+
+    #[test]
+    fn borrows_given_twice_is_an_error() {
+        assert_eq!(
+            errors(quote! { #[borrows] #[borrows] struct S { a: &str } }),
+            ["`#[borrows]` is given twice"]
         );
     }
 
