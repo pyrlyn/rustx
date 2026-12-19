@@ -15,7 +15,9 @@ use syn::{Attribute, Fields, Item, ItemEnum, LitStr, Token};
 use super::{FROM_MARKER, FROM_SHAPE, format};
 use crate::passes::impl_header::ImplHeader;
 use crate::passes::item_lists::{Entry, ExpandList, for_each_list, insert_after};
-use crate::tokens::syntax::{combine, derived_paths, introduced_span, take_attr};
+use crate::tokens::syntax::{
+    combine, conditional_attributes, derived_paths, introduced_span, take_attr,
+};
 
 pub(in crate::passes) fn lower(file: &mut syn::File) -> syn::Result<()> {
     let mut pass = Lower { errors: None };
@@ -98,13 +100,15 @@ impl Lower {
             sources.insert(key, variant.ident.clone());
             let value = Ident::new("__rustx_value", introduced_span(span));
             let name = &variant.ident;
-            impls.push(header.implement(
+            let cfgs = conditional_attributes(&variant.attrs);
+            let impl_tokens = header.implement(
                 span,
                 &quote_spanned!(span=> ::core::convert::From<#ty>),
                 &quote_spanned! {span=>
                     fn from(#value: #ty) -> Self { Self::#name(#value) }
                 },
-            ));
+            );
+            impls.push(quote_spanned!(span=> #(#cfgs)* #impl_tokens));
         }
         impls
     }
@@ -188,8 +192,9 @@ fn display_arm(variant: &syn::Variant, attr: &Attribute, f: &Ident) -> syn::Resu
             quote!(Self::#name { #(#elems,)* .. })
         }
     };
+    let cfgs = conditional_attributes(&variant.attrs);
     Ok(quote_spanned! {lit.span()=>
-        #pattern => ::core::write!(#f, #format #(, #args)*),
+        #(#cfgs)* #pattern => ::core::write!(#f, #format #(, #args)*),
     })
 }
 

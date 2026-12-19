@@ -1,0 +1,15 @@
+// Problem 24: `#[variants]` enum predicates and extractors.
+
+#[variants(all)]
+pub enum Event {
+    Click { x: u32, y: u32 },
+    KeyPress(char),
+    Quit,
+}
+
+#[borrows]
+#[variants(into)]
+pub enum Token {
+    Word(&str),
+    Eof,
+}

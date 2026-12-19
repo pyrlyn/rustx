@@ -619,8 +619,7 @@ mod tests {
 
     #[test]
     fn a_variant_type_another_rule_rewrites_still_takes_from_with_the_other_variants() {
-        // `prefix_types` would write `~std::error::Error` there, but `from ~T` does not expand
-        // back (`from` before a path is a type named `from`), so the driver keeps `from` instead.
+        // `from ~T` expands back cleanly, so `from` and `~Trait` both apply together.
         let boxed = "Box<dyn std::error::Error + Send + Sync>";
         assert_sugar(
             &format!(
@@ -628,7 +627,7 @@ mod tests {
                 from(boxed, "Other"),
                 from("u8", "A")
             ),
-            &format!("enum E {{ Other(from {boxed}), A(from u8) }}\n"),
+            "enum E { Other(from ~std::error::Error), A(from u8) }\n",
         );
     }
 

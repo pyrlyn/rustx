@@ -174,7 +174,7 @@ fn from_sugar(field: &[TokenTree], at: usize) -> Option<Span> {
     }
     let starts_type = match field.get(at + 1)? {
         TokenTree::Ident(_) => true,
-        TokenTree::Punct(p) => matches!(p.as_char(), '&' | '*'),
+        TokenTree::Punct(p) => matches!(p.as_char(), '&' | '*' | '~'),
         TokenTree::Group(g) => g.delimiter() == Delimiter::Bracket,
         TokenTree::Literal(_) => false,
     };

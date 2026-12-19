@@ -25,17 +25,20 @@ mod item_lists;
 mod macro_args;
 mod newtype;
 mod param_defaults;
+mod pipe;
 mod prefix_types;
 mod rc_borrows;
 mod rc_values;
 mod shared;
 mod signatures;
+mod string_interp;
 mod string_literals;
 mod throw;
 pub(crate) mod throws;
 mod turbofish;
 mod typed_positions;
 mod var;
+mod variants;
 mod widen;
 
 use proc_macro2::TokenStream;
@@ -61,11 +64,12 @@ const TOKEN_PASSES: &[TokenPass] = &[
     shared::rewrite,
     bound_presets::rewrite,
     derive_presets::rewrite,
+    string_interp::rewrite,
     dyn_traits::rewrite,
     from_display::rewrite,
+    param_defaults::rewrite,
     inline_bounds::rewrite,
     into_params::rewrite,
-    param_defaults::rewrite,
     call_defaults::rewrite,
     from_lifetimes::rewrite,
     prefix_types::rewrite,
@@ -73,27 +77,30 @@ const TOKEN_PASSES: &[TokenPass] = &[
     throw::rewrite,
     rc_values::rewrite,
     turbofish::rewrite,
+    pipe::rewrite,
     capture_lists::rewrite,
 ];
 
-// Derive-like M4 passes first, so the impls they generate get generics and lifetimes from
-// `inline_bounds` and `#[borrows]`. `#[data]` before field defaults, which take off the
-// `= value` that `new` and the builder read. `#[borrows]` before `from` lifetimes, so `from(Self)` finds
-// the type's lifetime. Call-site defaults before `param_defaults::lower`, which takes off the
-// markers they read.
+// `#[borrows]` before derive-like passes so generated impls (`#[data]`, `#[newtype]`,
+// `#[display]`, `#[delegate]`, field defaults) see the added lifetime on the struct and its
+// fields. `#[data]` before field defaults, which take off the `= value` that `new` and the
+// builder read. Call-site defaults before `param_defaults::lower`, which takes off the markers
+// they read. `#[delegate]` after signature passes (`inline_bounds`, `into_params`,
+// `from_lifetimes`) so delegated local traits already carry their lowered signatures.
 const AST_PASSES: &[AstPass] = &[
     derive_presets::lower,
+    borrows::lower,
     data::lower,
     field_defaults::lower,
     from_display::lower,
     newtype::lower,
-    delegate::lower,
+    variants::lower,
     inline_bounds::lower,
     into_params::lower,
     call_defaults::lower,
     param_defaults::lower,
-    borrows::lower,
     from_lifetimes::lower,
+    delegate::lower,
     dyn_traits::lower,
     shared::lower,
     rc_borrows::lower,
@@ -151,6 +158,7 @@ pub(crate) fn rewrite_attribute(kind: AttributeMacro, file: &mut syn::File) -> s
         AttributeMacro::Display => (&[from_attribute::lower], &[from_display::lower]),
         AttributeMacro::Delegate => (&[], &[delegate::lower]),
         AttributeMacro::Newtype => (&[], &[newtype::lower]),
+        AttributeMacro::Variants => (&[], &[variants::lower]),
         AttributeMacro::Sugared => (&[from_attribute::lower], AST_PASSES),
     };
     run_ast(first.iter().chain(passes), file)

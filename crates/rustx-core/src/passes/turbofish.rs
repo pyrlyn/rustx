@@ -93,7 +93,18 @@ fn method_generics(
     }
     let angle: TokenStream = seq[open..=close].iter().cloned().collect();
     let mut args: AngleBracketedGenericArguments = syn::parse2(angle).ok()?;
-    if args.args.is_empty() {
+    // Method turbofish cannot hold top-level associated-item bounds/bindings; rejecting them keeps
+    // valid struct literals `S { f: a.b < c, g: d > (e) }` and assignments `(a.b < c, x = d > (e))`.
+    if args.args.is_empty()
+        || args.args.iter().any(|arg| {
+            matches!(
+                arg,
+                GenericArgument::Constraint(_)
+                    | GenericArgument::AssocType(_)
+                    | GenericArgument::AssocConst(_)
+            )
+        })
+    {
         return None;
     }
     args.colon2_token = Some(syn::Token![::](lt.span()));

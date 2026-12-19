@@ -176,6 +176,7 @@ impl Lower {
         for field in fields {
             fill.visit_type_mut(&mut field.ty);
         }
+        fill.visit_generics_mut(generics);
         if fill.count == 0 {
             let msg = format!(
                 "`{ident}` holds no reference without a lifetime, so `#[borrows]` has nothing to add"

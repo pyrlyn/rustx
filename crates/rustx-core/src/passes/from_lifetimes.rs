@@ -39,14 +39,14 @@ use syn::parse::{ParseStream, Parser};
 use syn::punctuated::Punctuated;
 
 use crate::tokens::map_sequences;
-use crate::tokens::punct::{follows_arrow, is_punct};
+use crate::tokens::punct::{follows_arrow, is_joint, is_punct};
 
 /// Prefix of the marker lifetimes the token pass leaves for [`lower`].
 const MARK: &str = "__rustx_mark_";
 
 /// Keywords that can start a type; every other keyword after `&from(..)` is plain Rust.
 const TYPE_KEYWORDS: &[&str] = &[
-    "dyn", "impl", "fn", "unsafe", "extern", "for", "Self", "crate", "super",
+    "dyn", "impl", "fn", "unsafe", "extern", "for", "Self", "self", "crate", "super",
 ];
 
 pub(super) fn rewrite(tokens: TokenStream) -> syn::Result<TokenStream> {
@@ -95,7 +95,12 @@ fn sugar_at(seq: &[TokenTree], amp: usize) -> Option<usize> {
                 Delimiter::Parenthesis | Delimiter::Bracket
             ) && follows_arrow(seq, amp)
         }
-        TokenTree::Punct(p) => matches!(p.as_char(), '&' | '*') && follows_arrow(seq, amp),
+        TokenTree::Punct(p) => {
+            p.as_char() == '~'
+                || (is_joint(&seq[from + 2], ':')
+                    && seq.get(from + 3).is_some_and(|next| is_punct(next, ':')))
+                || (matches!(p.as_char(), '&' | '*') && follows_arrow(seq, amp))
+        }
         TokenTree::Literal(_) => false,
     };
     starts_type.then_some(from)

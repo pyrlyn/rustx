@@ -295,7 +295,7 @@ impl VisitMut for Walk<'_> {
             }
             _ => {}
         }
-        if writes_to(expr).is_some_and(|root| root == self.name) {
+        if writes_to_name(expr, self.name) {
             self.write();
         }
         visit_mut::visit_expr_mut(self, expr);
@@ -336,7 +336,10 @@ impl VisitMut for Walk<'_> {
             self.visit_block_mut(&mut node.then_branch);
         }
         if let Some((_, else_branch)) = &mut node.else_branch {
-            self.visit_expr_mut(else_branch);
+            match self.mode {
+                Mode::Descend if matches!(&**else_branch, Expr::If(_)) => self.unit(else_branch),
+                _ => self.nested(|walk| walk.visit_expr_mut(else_branch)),
+            }
         }
     }
 
@@ -374,8 +377,31 @@ impl VisitMut for Walk<'_> {
     }
 }
 
-/// The binding an expression writes to: the place an assignment or `&mut` takes, or the
-/// receiver of a [`MUTATING_METHODS`] call, traced back to its root name.
+/// Whether `expr` writes to a place rooted at `name` (including destructuring assignments
+/// such as `(s.a, x) = (1, 2)`).
+fn writes_to_name(expr: &Expr, name: &Ident) -> bool {
+    let place = match expr {
+        Expr::Assign(assign) => &assign.left,
+        Expr::Binary(binary) if is_compound_assign(&binary.op) => &binary.left,
+        Expr::Reference(reference) if reference.mutability.is_some() => &reference.expr,
+        Expr::MethodCall(call) if MUTATING_METHODS.contains(&call.method.to_string().as_str()) => {
+            &call.receiver
+        }
+        _ => return false,
+    };
+    place_writes_to(place, name)
+}
+
+fn place_writes_to(place: &Expr, name: &Ident) -> bool {
+    match place {
+        Expr::Tuple(tuple) => tuple.elems.iter().any(|e| place_writes_to(e, name)),
+        Expr::Array(array) => array.elems.iter().any(|e| place_writes_to(e, name)),
+        Expr::Struct(st) => st.fields.iter().any(|f| place_writes_to(&f.expr, name)),
+        _ => root(place).is_some_and(|ident| ident == name),
+    }
+}
+
+#[cfg(test)]
 fn writes_to(expr: &Expr) -> Option<&Ident> {
     let place = match expr {
         Expr::Assign(assign) => &assign.left,

@@ -1,0 +1,5 @@
+error: unknown `#[variants]` flag `bogus`; expected `as_mut`, `into`, or `all`
+ --> tests/fail/variants_bad_flag.rs:1:19
+  |
+1 | #[rustx::variants(bogus)]
+  |                   ^^^^^

@@ -1,0 +1,5 @@
+error: `#[dyn]` traits must be declared at module scope, not inside a function or block body
+ --> tests/fail/dyn_in_fn.rs:5:11
+  |
+5 |         #[dyn]
+  |           ^^^

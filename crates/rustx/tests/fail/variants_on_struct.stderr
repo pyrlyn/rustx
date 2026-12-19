@@ -1,0 +1,7 @@
+error: `#[variants]` goes on an enum, not a struct
+ --> tests/fail/variants_on_struct.rs:1:1
+  |
+1 | #[rustx::variants]
+  | ^^^^^^^^^^^^^^^^^^
+  |
+  = note: this error originates in the attribute macro `rustx::variants` (in Nightly builds, run with -Z macro-backtrace for more info)
