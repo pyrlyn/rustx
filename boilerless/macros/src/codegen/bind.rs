@@ -13,7 +13,7 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> syn::Result<TokenS
     }
     let tr: Path = syn::parse2(attr)?;
     let block: ItemImpl = syn::parse2(item)?;
-    if let Some((_, path, _)) = &block.trait_ {
+    if let Some((path, _)) = &block.trait_ {
         return Err(syn::Error::new_spanned(
             path,
             "#[bind] goes on an inherent impl block, not a trait impl",
