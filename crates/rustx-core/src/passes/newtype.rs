@@ -15,6 +15,7 @@
 //! - `display`: `Display` forwarding to the inner value, flags included; `display = "{} m"`
 //!   writes that string instead, with `{}` or `{0}` for the inner value;
 //! - `from_str`: `FromStr` through the inner type's `FromStr`, with its `Err`;
+//! - `from`: `From<Inner> for Newtype` (cannot be combined with `validate`);
 //! - `into`: `From<Newtype> for Inner`;
 //! - `add`, `sub`, `mul`, `div`, `rem`: the operator on two newtypes, applied to the inner values.
 //!
@@ -52,6 +53,7 @@ enum Kind {
     AsRef,
     Display,
     FromStr,
+    From,
     Into,
     Operator(&'static str),
 }
@@ -61,6 +63,7 @@ const FLAGS: &[(&str, Kind)] = &[
     ("as_ref", Kind::AsRef),
     ("display", Kind::Display),
     ("from_str", Kind::FromStr),
+    ("from", Kind::From),
     ("into", Kind::Into),
     ("add", Kind::Operator("Add")),
     ("sub", Kind::Operator("Sub")),
@@ -70,7 +73,7 @@ const FLAGS: &[(&str, Kind)] = &[
 ];
 
 const UNKNOWN: &str = "unknown `#[newtype]` flag; expected `deref`, `as_ref`, `display`, \
-                       `from_str`, `into`, `add`, `sub`, `mul`, `div`, `rem` or `validate`";
+                       `from_str`, `from`, `into`, `add`, `sub`, `mul`, `div`, `rem` or `validate`";
 /// The standalone attribute rewords this error, since it cannot see the struct's neighbours.
 pub(crate) const VALIDATOR_NOT_FOUND: &str = "`validate` needs a function declared next to the \
      struct, as in `validate = check`, so `new` can name its error type";
@@ -188,9 +191,14 @@ fn expand_struct(
     });
     if flags.validate.is_some() {
         for flag in &flags.list {
-            if let Kind::Operator(_) = flag.kind {
+            let reason = match flag.kind {
+                Kind::Operator(_) => Some("operators"),
+                Kind::From => Some("`from`"),
+                _ => None,
+            };
+            if let Some(reason) = reason {
                 let msg = format!(
-                    "`{}` would build a `{}` that `validate` never checked; operators cannot be \
+                    "`{}` would build a `{}` that `validate` never checked; {reason} cannot be \
                      combined with `validate`",
                     flag.name, item.ident
                 );
@@ -441,6 +449,21 @@ mod tests {
                 "a `validate` function returns `Result<(), E>`",
                 "a `validate` function returns `Result<(), E>`",
                 "a `validate` function returns `Result<(), E>`",
+            ]
+        );
+    }
+
+    #[test]
+    fn from_with_validate_is_rejected() {
+        assert_eq!(
+            errors(quote! {
+                fn check(n: &u8) -> Result<(), String> { Ok(()) }
+                #[newtype(from, validate = check)]
+                struct Small(u8);
+            }),
+            [
+                "`from` would build a `Small` that `validate` never checked; `from` cannot be \
+              combined with `validate`"
             ]
         );
     }

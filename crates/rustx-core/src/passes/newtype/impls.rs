@@ -66,6 +66,12 @@ fn flag_impl(newtype: &Newtype, flag: &Flag) -> TokenStream {
             quote_spanned!(span=> ::core::str::FromStr),
             from_str(newtype, flag),
         ),
+        Kind::From => {
+            let value = Ident::new("__rustx_value", introduced_span(span));
+            let tr = quote_spanned!(span=> ::core::convert::From<#inner>);
+            let body = quote_spanned!(span=> fn from(#value: #inner) -> Self { Self(#value) });
+            (tr, body)
+        }
         Kind::Into => return into(newtype, flag),
         Kind::Operator(name) => {
             let tr = Ident::new(name, span);
@@ -214,6 +220,30 @@ mod tests {
                     fn fmt(&self, __rustx_f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
                         ::core::write!(__rustx_f, "{0} m", &self.0)
                     }
+                }
+            })
+        );
+    }
+
+    #[test]
+    fn from_generates_from_inner_for_newtype() {
+        assert_eq!(
+            lowered(quote! {
+                #[newtype(from, into)]
+                pub struct UserId(u64);
+            })
+            .unwrap(),
+            printed(quote! {
+                pub struct UserId(u64);
+                #[allow(dead_code)]
+                impl UserId {
+                    pub fn new(__rustx_inner: u64) -> Self { Self(__rustx_inner) }
+                }
+                impl ::core::convert::From<u64> for UserId {
+                    fn from(__rustx_value: u64) -> Self { Self(__rustx_value) }
+                }
+                impl ::core::convert::From<UserId> for u64 {
+                    fn from(__rustx_value: UserId) -> Self { __rustx_value.0 }
                 }
             })
         );

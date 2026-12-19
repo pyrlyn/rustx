@@ -1,4 +1,4 @@
-error: unknown `#[newtype]` flag; expected `deref`, `as_ref`, `display`, `from_str`, `into`, `add`, `sub`, `mul`, `div`, `rem` or `validate`
+error: unknown `#[newtype]` flag; expected `deref`, `as_ref`, `display`, `from_str`, `from`, `into`, `add`, `sub`, `mul`, `div`, `rem` or `validate`
  --> tests/fail/newtype_bad_flags.rs:2:22
   |
 2 |     #[newtype(deref, deref_mut)]
