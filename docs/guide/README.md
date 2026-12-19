@@ -1,6 +1,6 @@
-# cargo-rustx user guide
+# Rustx user guide
 
-cargo-rustx is a syntax layer over Rust: sugar desugars into ordinary Rust through procedural macros. Each page below shows one sugar item, the plain Rust it becomes (the real output of `rustx-cli expand`) and its limits. The problem files under [problems/](../../problems) explain why each item exists. Every Rust example here is compiled and run as a doc test of the `rustx` crate.
+Rustx is a syntax layer over Rust: sugar desugars into ordinary Rust through procedural macros. Each page below shows one sugar item, the plain Rust it becomes (the real output of `rustx-cli expand`) and its limits. The problem files under [problems/](../../problems) explain why each item exists. Every Rust example here is compiled and run as a doc test of the `rustx` crate.
 
 ## Getting started
 

@@ -1,11 +1,19 @@
-# cargo-rustx
+# Rustx
 
-cargo-rustx is a syntax layer over Rust. It stays as close to Rust as possible and only simplifies the places people find hardest to read and write. Everything desugars into ordinary Rust through procedural macros built on `syn`; there is no custom compiler. There are two entry points: `sugar! { .. }` for the full vocabulary and attribute macros (`#[data]`, `#[display]`, `#[delegate]`, `#[newtype]`, `#[sugared]`) for code that is already valid Rust.
+Rustx is a syntax layer over Rust. It stays as close to Rust as possible and only simplifies the places people find hardest to read and write. Everything desugars into ordinary Rust through procedural macros built on `syn`; there is no custom compiler. There are two entry points: `sugar! { .. }` for the full vocabulary and attribute macros (`#[data]`, `#[display]`, `#[delegate]`, `#[newtype]`, `#[sugared]`) for code that is already valid Rust.
 
 Status: early implementation. M0–M9 are in: every item of the catalog below works in `sugar!`, the attribute-shaped ones also as attribute macros and under `#[sugared]`; `.rustx` files desugar through `build.rs`; `rustx-cli` expands, formats (`fmt`) and converts plain Rust back into sugar (`sugar`: `var`, method generics, `rc`/`weak`, `~Trait`, `iter`, string literals, `into`, `throws`, parameter and field defaults, inline bounds). Valid Rust passes through unchanged. See the [user guide](docs/guide/README.md); later work is in [roadmap.md](roadmap.md).
 
 - [ARCHITECTURE.md](ARCHITECTURE.md): how it will be built.
 - [research.md](research.md): why these items were chosen, with sources, and what upstream Rust already fixes.
+
+## Performance
+
+In a recorded local debug-build benchmark of reverse sugar, selection among
+20,000 disjoint edits took **10.663 ms**, down from **4.899 s** with the
+previous pairwise conflict check (about **459× faster** in that case).
+This measures edit selection only, not end-to-end CLI throughput or release
+performance. See the [measurement notes](done.md) for context.
 
 ## Usage
 
@@ -62,3 +70,12 @@ Each file shows the problem in short form, then a detailed example in valid Rust
 | 19 | [Lifetime parameters spreading through structs](problems/19-struct-lifetimes.md) | `#[borrows] struct Lexer { src: &str }` |
 | 20 | [Newtype boilerplate](problems/20-newtypes.md) | `#[newtype(deref, display, from_str)]` |
 | 21 | [Repeated bound sets](problems/21-bound-aliases.md) | `bound Key = Clone + Eq + Hash;` |
+
+## Related projects
+
+- [ZRust](https://github.com/pyrlyn/zrust): An experimental Zig code generator for Rust that reuses the `rustc` frontend.
+- [Cargo Slim](https://github.com/pyrlyn/cargo-slim): A patched Cargo with content-hash fingerprints and a hard-linked store for build artifacts.
+
+## License
+
+GNU General Public License v3.0 or later (`GPL-3.0-or-later`). See [LICENSE](LICENSE).

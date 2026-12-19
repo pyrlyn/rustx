@@ -76,7 +76,7 @@ pub fn copy_all<R: Read, W: Write>(t: &mut Tee<R, W>) -> io::Result<u64> {
 }
 ```
 
-### Desired (cargo-rustx)
+### Desired (Rustx)
 
 ```rust
 // Function-like entry point: the body is not valid Rust, so #[sugared] on an item cannot be used

@@ -67,7 +67,7 @@ pub async fn copy_key(
 }
 ```
 
-### Desired (cargo-rustx)
+### Desired (Rustx)
 
 ```rust
 // Function-like entry point: the body is not valid Rust, so #[sugared] on an item cannot be used

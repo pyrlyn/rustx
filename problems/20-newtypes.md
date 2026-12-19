@@ -99,7 +99,7 @@ pub fn demo() -> Result<String, String> {
 }
 ```
 
-### Desired (cargo-rustx)
+### Desired (Rustx)
 
 ```rust
 // Attribute entry point is enough: the input is valid Rust

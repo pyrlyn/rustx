@@ -60,7 +60,7 @@ pub fn bucket(latency_us: u16) -> usize {
 }
 ```
 
-### Desired (cargo-rustx)
+### Desired (Rustx)
 
 ```rust
 // Function-like entry point: the body is not valid Rust, so #[sugared] on an item cannot be used
