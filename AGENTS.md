@@ -1,4 +1,4 @@
-# AGENTS.md — cargo-rustx
+# AGENTS.md — Rustx
 
 If an `AGENTS.md` or `CLAUDE.md` exists higher in the tree, follow it too; on conflict, ask the creator.
 

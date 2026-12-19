@@ -62,7 +62,7 @@ pub fn load(path: &str) -> Result<Settings, Box<dyn Error + Send + Sync>> {
 }
 ```
 
-### Desired (cargo-rustx)
+### Desired (Rustx)
 
 ```rust
 // Function-like entry point: the body is not valid Rust, so #[sugared] on an item cannot be used

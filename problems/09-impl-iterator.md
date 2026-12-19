@@ -67,7 +67,7 @@ pub fn errors_in(log: &Log, module: &str) -> usize {
 }
 ```
 
-### Desired (cargo-rustx)
+### Desired (Rustx)
 
 ```rust
 // Function-like entry point: the body is not valid Rust, so #[sugared] on an item cannot be used

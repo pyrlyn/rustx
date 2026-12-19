@@ -98,7 +98,7 @@ pub fn first_ident<'a>(p: &mut Parser<'a>) -> Option<&'a str> {
 }
 ```
 
-### Desired (cargo-rustx)
+### Desired (Rustx)
 
 ```rust
 // Function-like entry point: the body is not valid Rust, so #[sugared] on an item cannot be used
