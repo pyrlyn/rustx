@@ -171,12 +171,23 @@ fn expand_struct(
     let item: &ItemStruct = item;
     let inner = match &item.fields {
         Fields::Unnamed(fields) if fields.unnamed.len() == 1 => &fields.unnamed[0].ty,
-        Fields::Unnamed(fields) => {
-            let kind = format!("a tuple struct with {} fields", fields.unnamed.len());
-            return Err(shape_error(span, &kind));
+        _ => {
+            let kind = match &item.fields {
+                Fields::Unnamed(fields) => {
+                    format!("a tuple struct with {} fields", fields.unnamed.len())
+                }
+                Fields::Named(_) => "a struct with named fields".to_owned(),
+                Fields::Unit => "a unit struct".to_owned(),
+            };
+            let shape = shape_error(span, &kind);
+            return Err(match errors {
+                Some(mut earlier) => {
+                    earlier.combine(shape);
+                    earlier
+                }
+                None => shape,
+            });
         }
-        Fields::Named(_) => return Err(shape_error(span, "a struct with named fields")),
-        Fields::Unit => return Err(shape_error(span, "a unit struct")),
     };
     let flags = flags(&attr, &item.ident).unwrap_or_else(|err| {
         combine(&mut errors, err);
@@ -464,6 +475,21 @@ mod tests {
             [
                 "`from` would build a `Small` that `validate` never checked; `from` cannot be \
               combined with `validate`"
+            ]
+        );
+    }
+
+    #[test]
+    fn wrong_shape_preserves_repeated_attribute_error() {
+        assert_eq!(
+            errors(quote! {
+                #[newtype]
+                #[newtype]
+                struct S;
+            }),
+            [
+                "`#[newtype]` is given twice",
+                "`#[newtype]` needs a tuple struct with one field, not a unit struct",
             ]
         );
     }

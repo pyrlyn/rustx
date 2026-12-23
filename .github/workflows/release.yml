@@ -1,0 +1,145 @@
+name: Manual Rustx CLI Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Semantic version increment
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+      publish:
+        description: Publish GitHub Release (otherwise build and validate artifacts only)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rustx-release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: version
+        env:
+          BUMP: ${{ inputs.bump }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          test "$GITHUB_REF" = "refs/heads/$DEFAULT_BRANCH"
+          version="$(python3 scripts/release-version.py next "$BUMP")"
+          ! git show-ref --verify --quiet "refs/tags/v$version" || exit 1
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+            suffix: ""
+          - os: macos-15
+            target: aarch64-apple-darwin
+            suffix: ""
+          - os: windows-2022
+            target: x86_64-pc-windows-msvc
+            suffix: .exe
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      TARGET: ${{ matrix.target }}
+      EXE_SUFFIX: ${{ matrix.suffix }}
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: python scripts/release-version.py stamp "$VERSION"
+      - run: cargo test --locked --workspace --target "$TARGET"
+      - run: cargo build --locked --release --package rustx-cli --target "$TARGET"
+      - name: Package CLI and test the extracted binary
+        run: |
+          name="rustx-v$VERSION-$TARGET"
+          mkdir -p "stage/$name/bin" dist unpack
+          cp "target/$TARGET/release/rustx-cli$EXE_SUFFIX" "stage/$name/bin/"
+          cp LICENSE README.md "stage/$name/"
+          tar -C stage -czf "dist/$name.tar.gz" "$name"
+          tar -C unpack -xzf "dist/$name.tar.gz"
+          bin="$PWD/unpack/$name/bin/rustx-cli$EXE_SUFFIX"
+          test "$("$bin" --version | tr -d '\r')" = "rustx-cli $VERSION"
+          printf 'fn demo() { var x = 1; x += 1; }\n' > unpack/smoke.rustx
+          "$bin" expand unpack/smoke.rustx > unpack/expanded.rs
+          grep -q 'let mut x' unpack/expanded.rs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: rustx-${{ matrix.target }}
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  assemble:
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: rustx-*
+          path: dist
+          merge-multiple: true
+      - run: |
+          cd dist
+          test "$(ls -1 | wc -l)" -eq 3
+          sha256sum "rustx-v$VERSION-x86_64-unknown-linux-gnu.tar.gz" \
+            "rustx-v$VERSION-aarch64-apple-darwin.tar.gz" \
+            "rustx-v$VERSION-x86_64-pc-windows-msvc.tar.gz" > SHA256SUMS
+          sha256sum --check SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: rustx-verified-release
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    if: inputs.publish
+    needs: [version, assemble]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: rustx-verified-release
+          path: dist
+      - run: |
+          (cd dist && sha256sum --check SHA256SUMS)
+          default_branch="$(gh api "repos/$GITHUB_REPOSITORY" --jq .default_branch)"
+          live_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$default_branch" --jq .object.sha)"
+          test "$live_sha" = "$GITHUB_SHA"
+          if git ls-remote --exit-code --refs "https://github.com/$GITHUB_REPOSITORY.git" "refs/tags/v$VERSION"; then
+            echo "::error::Release tag already exists"
+            exit 1
+          else
+            test "$?" -eq 2
+          fi
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --draft --generate-notes \
+            --notes 'CLI binary release. The build stamps the selected version into the workspace, its local dependency pins, and the lockfile. This does not publish crates to crates.io.' \
+            dist/*.tar.gz dist/SHA256SUMS
+          gh release edit "v$VERSION" --repo "$GITHUB_REPOSITORY" --draft=false
