@@ -257,16 +257,27 @@ impl<'a> Walk<'a> {
         self.counts.depth -= 1;
     }
 
-    /// An `if` / `while` condition without `let`, a unit of its own.
-    fn condition(&mut self, cond: &mut Expr) {
-        if lets(cond).is_empty() {
-            match self.mode {
-                Mode::Descend => self.unit(cond),
-                _ => self.nested(|walk| walk.visit_expr_mut(cond)),
-            }
-        } else {
-            self.visit_expr_mut(cond);
+    /// A plain condition drops its temporaries before the body. Let chains can keep
+    /// guards alive, but a new binding hides the handle from the rest of the chain.
+    fn condition(&mut self, cond: &mut Expr) -> bool {
+        if has_let(cond) {
+            return self.let_chain(cond);
         }
+        match self.mode {
+            Mode::Descend => self.unit(cond),
+            _ => self.nested(|walk| walk.visit_expr_mut(cond)),
+        }
+        false
+    }
+
+    fn let_chain(&mut self, expr: &mut Expr) -> bool {
+        if let Expr::Binary(binary) = expr
+            && matches!(binary.op, BinOp::And(_))
+        {
+            return self.let_chain(&mut binary.left) || self.let_chain(&mut binary.right);
+        }
+        self.visit_expr_mut(expr);
+        matches!(expr, Expr::Let(binding) if binds(&binding.pat, self.name))
     }
 }
 
@@ -331,8 +342,7 @@ impl VisitMut for Walk<'_> {
     }
 
     fn visit_expr_if_mut(&mut self, node: &mut ExprIf) {
-        self.condition(&mut node.cond);
-        if !lets(&node.cond).iter().any(|pat| binds(pat, self.name)) {
+        if !self.condition(&mut node.cond) {
             self.visit_block_mut(&mut node.then_branch);
         }
         if let Some((_, else_branch)) = &mut node.else_branch {
@@ -341,8 +351,7 @@ impl VisitMut for Walk<'_> {
     }
 
     fn visit_expr_while_mut(&mut self, node: &mut ExprWhile) {
-        self.condition(&mut node.cond);
-        if !lets(&node.cond).iter().any(|pat| binds(pat, self.name)) {
+        if !self.condition(&mut node.cond) {
             self.visit_block_mut(&mut node.body);
         }
     }
@@ -416,16 +425,13 @@ fn is_compound_assign(op: &BinOp) -> bool {
     )
 }
 
-/// The patterns of the `let`s in an `if` / `while` condition, let chains included.
-fn lets(cond: &Expr) -> Vec<&Pat> {
+fn has_let(cond: &Expr) -> bool {
     match cond {
-        Expr::Let(binding) => vec![&*binding.pat],
+        Expr::Let(_) => true,
         Expr::Binary(binary) if matches!(binary.op, BinOp::And(_)) => {
-            let mut pats = lets(&binary.left);
-            pats.extend(lets(&binary.right));
-            pats
+            has_let(&binary.left) || has_let(&binary.right)
         }
-        _ => Vec::new(),
+        _ => false,
     }
 }
 
@@ -482,6 +488,23 @@ mod tests {
             s.open(true, false).v.push(x);
             s.borrow();
             { let __rustx_s = s.open(false, true); (__rustx_s.a, __rustx_s.b) }
+        });
+        assert_eq!(
+            body.into_token_stream().to_string(),
+            want.into_token_stream().to_string()
+        );
+    }
+
+    #[test]
+    fn a_let_chain_shadows_the_handle_only_after_its_initializer() {
+        let mut body = block(&quote! {
+            if let Some(s) = next && s.value > 0 { s.value } else { s.value }
+            while ready && let Some(s) = s.next && s.active { s.run(); }
+        });
+        rewrite(&format_ident!("s"), &mut body.stmts, &PROBE);
+        let want = block(&quote! {
+            if let Some(s) = next && s.value > 0 { s.value } else { s.open(false, false).value }
+            while ready && let Some(s) = s.open(false, false).next && s.active { s.run(); }
         });
         assert_eq!(
             body.into_token_stream().to_string(),

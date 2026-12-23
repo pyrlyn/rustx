@@ -49,7 +49,11 @@ fn run() -> u32 {
 
 `Shared::lock` recovers a poisoned lock instead of the problem file's `.lock().unwrap()`; `is_poisoned` reports it. A binding whose scope only reads becomes a plain `Arc` instead. For several operations under one lock, call `s.with(|v| ..)` or `s.with_mut(|v| ..)`; the handle methods (`lock`, `with`, `with_mut`, `is_poisoned`, `clone`) are left as written.
 
+A pattern that reuses the binding name in an `if let` or `while let` chain hides the handle from later conditions and the body, as with [`rc` bindings](rc.md).
+
 ## Limits
+
+A guarded match arm such as `shared if shared > 0 => shared` binds an ordinary identifier.
 
 - One lock per statement: a statement (or block tail, or `if` / `while` condition) with one access locks for it; one with more takes one guard for the whole statement. Nothing is atomic across statements: use `with` / `with_mut`.
 - The handle is picked by syntax. A read-only binding is a plain `Arc`, so a user `&mut self` method on it fails with "cannot borrow data in an `Arc` as mutable"; write `s.lock().m()`.

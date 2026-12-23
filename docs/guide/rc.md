@@ -47,6 +47,25 @@ fn grow(root: &::std::rc::Rc<::core::cell::RefCell<Node>>) -> i32 {
 
 A write (assignment, compound assignment, `&mut`, or a known `&mut self` std method such as `push`) borrows mutably, anything else immutably. A statement with several accesses opens one guard, mutable if one of them writes. For a user `&mut self` method, `use rustx::RcExt;` and call `n.with_mut(|n| ..)`.
 
+In an `if let` or `while let` chain, a pattern can reuse the handle's name. Later conditions
+and the body see the new binding. The initializer and the `else` branch still see the outer one.
+
+```rust
+rustx::sugar! {
+    struct Reading { value: i32 }
+    fn positive_or_default(input: Option<Reading>) -> i32 {
+        let reading = rc Reading { value: 1 };
+        if let Some(reading) = input && reading.value > 0 {
+            reading.value
+        } else {
+            reading.value
+        }
+    }
+}
+assert_eq!(positive_or_default(Some(Reading { value: -2 })), 1);
+assert_eq!(positive_or_default(Some(Reading { value: 2 })), 2);
+```
+
 ## From plain Rust
 
 [`rustx-cli sugar`](cli.md#sugar-move-plain-rust-onto-sugar) turns `Rc::new(RefCell::new(e))` into `rc e` and `Rc<RefCell<T>>` into `rc T`. On a binding it converts (a `let x = Rc::new(RefCell::new(e))`, or a `let`, fn or closure parameter typed `Rc<RefCell<T>>` or `&Rc<RefCell<T>>`), it also removes the explicit `.borrow()` and `.borrow_mut()` on field accesses and method calls, when the borrows the sugar adds back are exactly those: `n.borrow_mut().items.push(x)` becomes `n.items.push(x)`. It removes all of a binding's borrows or none: a binding with any other borrow of it (a held guard `let g = n.borrow();`, `*n.borrow_mut() = v`, `try_borrow`, a borrow passed to a call) or with a borrow the sugar would write differently (two accesses in one statement, which share one guard, or `n.borrow_mut().grow()` for a user method the sugar would borrow immutably) converts but keeps every borrow as written. A binding the sugar would borrow on as written, such as `n.replace(v)` meaning `RefCell::replace`, stays `Rc<RefCell<T>>`.

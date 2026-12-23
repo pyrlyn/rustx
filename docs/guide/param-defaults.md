@@ -46,7 +46,6 @@ A constant default uses `unwrap_or`, any other `unwrap_or_else(|| ..)`, so a def
 - Calls are matched by name: a path call by its last segment (and the qualifying type, when it is declared in the input), a method call by its name alone, so a defaulted method `len` also rewrites `vec.len()`. Same-named fns that would read a call differently are an error; `<T as Trait>::f(..)` is not resolved.
 - Named arguments are evaluated in declaration order, not in the order written, and a call with generic arguments (`f::<T>(..)`) takes none.
 - Defaults must be trailing. A bare `<` in a default reads as generics: write `ok: bool = (a < b)`. A non-constant default runs in a closure, so `?`, `return` and `.await` in it act on that closure.
-- A string literal is not converted into a `String` default or argument (see [string literals](string-literals.md)).
 
 ## Owned string defaults
 
@@ -56,10 +55,13 @@ too, including named arguments. As with other typed string conversions, macro to
 are not typed positions: bind the call result before passing it to an assertion macro.
 
 ```rust
-use rustx::sugar;
-sugar! {
+rustx::sugar! {
     fn greet(name: String = "admin") -> String { name }
+    fn names() -> [String; 3] {
+        [greet(), greet("ann"), greet(name: "bob")]
+    }
 }
+assert_eq!(names(), ["admin", "ann", "bob"]);
 assert_eq!(greet(None), "admin");
 assert_eq!(greet(Some(String::from("ann"))), "ann");
 ```

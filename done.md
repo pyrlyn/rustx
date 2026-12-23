@@ -334,3 +334,12 @@ Validation: `mise exec just@1.59.0 cargo:cargo-nextest@0.9.148 -- just check` pa
 - Replaced pairwise reverse-edit conflict scans with an ordered range index, preserving group atomicity, insertion ordering, rule priority, and UTF-8 boundaries. Compared against the old pairwise algorithm on 4096 combinations. For 20,000 disjoint edits, local debug-build selection time fell from 4.899 s to 10.663 ms; this is the selection stage, not an end-to-end CLI benchmark. Macro-path recognition also avoids temporary strings and a vector.
 - Added compile/run regressions, conditional expansion fixtures, documentation examples, and a shared CLI fixture execution helper.
 - Validation: `CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 mise exec just@1.59.0 cargo:cargo-nextest@0.9.148 -- just check` passed: fmt and clippy in both workspaces, 771 Nextest tests (139 compile-pass/fail cases in the UI harness), 84 root doctests (2 existing ignored), 46 boilerless tests (including 13 e2e cases), 28 Python tests, and the Rust 1.97 workspace check. `git diff --check` passed. Build-cache settings reduced disk use after a disk-full interruption; no source changes were lost.
+
+### T36. Repository bug sweep
+
+- BUG-001. The ra-macros switcher encodes strict UTF-8 JSON before creating a backup and replaces the settings file only after writing the complete payload. Subprocess tests cover lone surrogates and numeric overflow.
+- BUG-002. The shared access visitor now stops at a shadowing pattern in a let chain. Regression coverage checks both loop and branch conditions, including the initializer and the outer binding in the else branch.
+- BUG-003. Guarded match arms can bind names spelled `var` or `shared`. The expansion test checks token preservation for both names.
+- BUG-004. Removed the obsolete string-default restriction and exercised omitted, positional and named arguments in the guide doctest.
+
+Validation uses locked builds of both workspaces and `just msrv=nightly-2026-12-03 check` with Rust 1.99.1 for the main steps. The requested Nightly override checks compatibility with Nightly only. Rust 1.97 was unavailable locally. No dependency or toolchain pins changed.

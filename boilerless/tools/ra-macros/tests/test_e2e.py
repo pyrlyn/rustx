@@ -80,6 +80,7 @@ class E2E(unittest.TestCase):
         path = self.b / ".vscode" / "settings.json"
         path.parent.mkdir()
         for text in ('[]', '{broken', '{"a":1 // comment\n}',
+                     r'{"label":"\ud800"}', '{"scale":1e999}',
                      '{"rust-analyzer.diagnostics.disabled":null}',
                      '{"rust-analyzer.diagnostics.disabled":"macro-error"}'):
             with self.subTest(text=text):

@@ -8,6 +8,7 @@ import json
 import re
 import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 DIAG_KEY = "rust-analyzer.diagnostics.disabled"
@@ -80,11 +81,20 @@ def settings_path(root: Path) -> Path:
 
 def write(path: Path, data: dict) -> None:
     """Write settings, creating .vscode/ and a one-time .bak of the original."""
+    # Encoding can fail even after parsing succeeds, e.g. for a lone surrogate.
+    payload = (json.dumps(data, indent=2, ensure_ascii=False, allow_nan=False) + "\n").encode("utf-8")
     path.parent.mkdir(parents=True, exist_ok=True)
     bak = path.with_suffix(".json.bak")
-    if path.exists() and not bak.exists():
-        shutil.copy2(path, bak)
-    path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    target = path.resolve()
+    # Stage on the same filesystem so an interrupted write cannot truncate the original.
+    with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
+        staged = Path(tmp) / target.name
+        staged.write_bytes(payload)
+        if target.exists():
+            shutil.copymode(target, staged)
+            if not bak.exists():
+                shutil.copy2(target, bak)
+        staged.replace(target)
 
 
 def run(mode: str, root: Path, out=sys.stdout, err=sys.stderr) -> bool:

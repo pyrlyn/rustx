@@ -33,5 +33,5 @@ fn total(xs: &[u32]) -> u32 {
 ## Limits
 
 - `var` means exactly `let mut <name>`: destructuring, `var mut`, `var ref` and `var _` are errors.
-- `var` is sugar only at the start of a statement; elsewhere it is an ordinary identifier.
+- `var` is sugar only at the start of a statement; elsewhere it is an ordinary identifier, including in a guarded match arm such as `var if var > 0 => var`.
 - It is rewritten inside macro-call arguments too, so a user macro that reads `var x` itself receives `let mut x`.
