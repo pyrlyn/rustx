@@ -1,0 +1,14 @@
+// Problem 22: string interpolation with expressions and format specifiers.
+
+struct Item {
+    name: String,
+    cents: u32,
+}
+
+fn summary(item: &Item, qty: u32) -> String {
+    $"{{ok}} x{qty} {item.name}: ${item.cents * qty / 100}.{item.cents * qty % 100:02} ({item.name.len():>3})"
+}
+
+fn raw_interp(s: &str) -> String {
+    $r#"quoted "{s}" -> {s.parse<u32>().unwrap_or(0)}"#
+}

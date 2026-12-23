@@ -55,17 +55,7 @@ pub fn parameter_list(seq: &[TokenTree], i: usize) -> Option<usize> {
 /// Index of the comma that ends the argument starting at `from`, or the end of `args`.
 #[must_use]
 pub fn argument_end(args: &[TokenTree], from: usize) -> usize {
-    let mut at = from;
-    while matches!(args.get(at), Some(TokenTree::Ident(word)) if word == "move" || word == "async")
-    {
-        let capture = matches!(&args[at], TokenTree::Ident(word) if word == "move");
-        at += 1;
-        if capture
-            && matches!(args.get(at), Some(TokenTree::Group(group)) if group.delimiter() == Delimiter::Bracket)
-        {
-            at += 1;
-        }
-    }
+    let mut at = skip_closure_prefixes(args, from);
     // A closure's parameters may hold commas and `name: Type`; they end at the next `|`.
     if args.get(at).is_some_and(|tree| is_punct(tree, '|')) {
         let empty =
@@ -79,11 +69,82 @@ pub fn argument_end(args: &[TokenTree], from: usize) -> usize {
                 .map_or(args.len(), |close| at + close + 2)
         };
     }
-    let at = at.min(args.len());
-    args[at..]
-        .iter()
-        .position(|tree| is_punct(tree, ','))
-        .map_or(args.len(), |comma| at + comma)
+    let mut at = at.min(args.len());
+    while at < args.len() {
+        if is_punct(&args[at], ',') {
+            return at;
+        }
+        // Skip generic argument lists (`::<A, B>` or `.m<A, B>(..)`) so their commas do not
+        // split the call argument, while leaving plain comparisons like `(a < b, c > d)` alone.
+        if is_punct(&args[at], '<')
+            && let Some(close) = matching_close(args, at)
+            && is_generic_angles(args, at, close)
+        {
+            at = close + 1;
+            continue;
+        }
+        at += 1;
+    }
+    args.len()
+}
+
+/// Skips prefixes that may stand before a closure's `|..|` in a call argument: outer attributes,
+/// `&` / `&'a` / `&mut`, `for<..>`, `async`, `static`, and `move` (with optional `[..]` captures).
+fn skip_closure_prefixes(args: &[TokenTree], mut at: usize) -> usize {
+    loop {
+        match args.get(at) {
+            Some(tree) if is_punct(tree, '#') => {
+                if matches!(args.get(at + 1), Some(TokenTree::Group(g)) if g.delimiter() == Delimiter::Bracket)
+                {
+                    at += 2;
+                } else {
+                    break;
+                }
+            }
+            Some(tree) if is_punct(tree, '&') => {
+                at += 1;
+                if args.get(at).is_some_and(|t| is_punct(t, '\''))
+                    && matches!(args.get(at + 1), Some(TokenTree::Ident(_)))
+                {
+                    at += 2;
+                }
+                if matches!(args.get(at), Some(TokenTree::Ident(w)) if w == "mut") {
+                    at += 1;
+                }
+            }
+            Some(TokenTree::Ident(word)) if word == "for" => {
+                if args.get(at + 1).is_some_and(|t| is_punct(t, '<'))
+                    && let Some(close) = matching_close(args, at + 1)
+                {
+                    at = close + 1;
+                } else {
+                    break;
+                }
+            }
+            Some(TokenTree::Ident(word)) if word == "async" || word == "static" => {
+                at += 1;
+            }
+            Some(TokenTree::Ident(word)) if word == "move" => {
+                at += 1;
+                if matches!(args.get(at), Some(TokenTree::Group(group)) if group.delimiter() == Delimiter::Bracket)
+                {
+                    at += 1;
+                }
+            }
+            _ => break,
+        }
+    }
+    at
+}
+
+/// Whether `args[open..=close]` is a turbofish (`::<..>`) or method-generic (`<..>(..)`) list.
+fn is_generic_angles(args: &[TokenTree], open: usize, close: usize) -> bool {
+    let turbofish = open >= 2 && is_joint(&args[open - 2], ':') && is_punct(&args[open - 1], ':');
+    let method_call = open >= 2
+        && is_punct(&args[open - 2], '.')
+        && matches!(&args[open - 1], TokenTree::Ident(_))
+        && matches!(args.get(close + 1), Some(TokenTree::Group(g)) if g.delimiter() == Delimiter::Parenthesis);
+    turbofish || method_call
 }
 
 fn rewrite_parameters<F>(group: &Group, rewrite: &mut F) -> syn::Result<TokenStream>

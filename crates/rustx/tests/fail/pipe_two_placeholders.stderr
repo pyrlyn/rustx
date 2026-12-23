@@ -1,0 +1,5 @@
+error: a pipe stage may use `_` at most once
+ --> tests/fail/pipe_two_placeholders.rs:5:21
+  |
+5 |         x |> add(_, _)
+  |                     ^

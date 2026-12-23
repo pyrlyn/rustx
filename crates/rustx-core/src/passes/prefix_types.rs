@@ -231,11 +231,27 @@ fn expand(
         Prefix::Boxed => parse_bounds(rest).ok_or_else(|| not_a_trait(span))?,
         Prefix::Iter | Prefix::Rc | Prefix::Weak | Prefix::Shared => {
             match parse_front(rest, Type::without_plus) {
-                Some((ty, used))
+                Some((mut ty, mut used))
                     if !(matches!(prefix, Prefix::Rc)
                         && after_colon
                         && is_field_value(&ty, rest.get(used))) =>
                 {
+                    // An inner `iter T` expands right-to-left to `impl Iterator<..> + '_`. Keep
+                    // its trailing `+ '_` attached so wrappers like `shared iter &T` or
+                    // `iter iter &T` do not strand `+ '_` outside the outer type.
+                    if let Type::ImplTrait(ref mut impl_trait) = ty
+                        && rest.get(used).is_some_and(|t| is_punct(t, '+'))
+                        && rest.get(used + 1).is_some_and(|t| is_punct(t, '\''))
+                        && matches!(rest.get(used + 2), Some(TokenTree::Ident(w)) if w == "_")
+                    {
+                        let plus_span = rest[used].span();
+                        let lt_span = rest[used + 2].span();
+                        impl_trait.bounds.push_punct(syn::Token![+](plus_span));
+                        impl_trait.bounds.push_value(syn::TypeParamBound::Lifetime(
+                            syn::Lifetime::new("'_", lt_span),
+                        ));
+                        used += 3;
+                    }
                     (unparen(&ty, &rest[..used]), used)
                 }
                 // Not followed by a type after all (`-> rc where ..`), or a struct literal field

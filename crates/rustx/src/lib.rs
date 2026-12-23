@@ -11,7 +11,7 @@ mod shared;
 #[cfg(feature = "dyn")]
 pub use dynosaur;
 pub use rc::RcExt;
-pub use rustx_macros::{data, delegate, display, newtype, sugar, sugared};
+pub use rustx_macros::{data, delegate, display, newtype, sugar, sugared, variants};
 pub use shared::Shared;
 
 /// The error type behind `-> T throws`, which desugars to `::rustx::anyhow::Result<T>`; the
@@ -65,6 +65,9 @@ mod guide {
         Borrows = "borrows.md",
         Newtype = "newtype.md",
         BoundPresets = "bound-presets.md",
+        StringInterpolation = "string-interpolation.md",
+        PipeOperator = "pipe-operator.md",
+        Variants = "variants.md",
     }
 }
 

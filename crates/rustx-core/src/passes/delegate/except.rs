@@ -62,11 +62,14 @@ pub(super) fn hand_written<'a>(
     let Type::Path(self_ty) = &*existing.self_ty else {
         return None;
     };
-    let same_type = self_ty
-        .path
-        .segments
-        .last()
-        .is_some_and(|segment| segment.ident == *owner);
+    let same_type = self_ty.qself.is_none()
+        && self_ty.path.leading_colon.is_none()
+        && self_ty.path.segments.len() == 1
+        && self_ty
+            .path
+            .segments
+            .first()
+            .is_some_and(|segment| segment.ident == *owner);
     (same_type
         && existing.modifiers.polarity.is_none()
         && last_segment(trait_path) == last_segment(path))

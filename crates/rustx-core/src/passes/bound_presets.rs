@@ -49,7 +49,7 @@ use syn::parse::{ParseStream, Parser};
 use syn::punctuated::Punctuated;
 
 use crate::tokens::position::{at_statement_start, outer_attributes_start, visibility_start};
-use crate::tokens::punct::{is_alone, is_punct, loosen_end};
+use crate::tokens::punct::{is_joint, is_punct, loosen_end};
 use crate::tokens::syntax::{combine, introduced_span};
 use crate::tokens::{map_sequences, map_sequences_reporting};
 
@@ -89,11 +89,20 @@ fn preset_at(seq: &[TokenTree], i: usize) -> Option<usize> {
         return None;
     }
     match seq.get(i + 1)? {
-        TokenTree::Ident(name) if name != "as" => {}
+        TokenTree::Ident(name) if name != "as" && name != "if" => {}
         _ => return None,
     }
     let attrs = outer_attributes_start(seq, visibility_start(seq, i));
     at_statement_start(&seq[..attrs]).then_some(attrs)
+}
+
+/// Whether `seq[at]` is a single `=` rather than `==` or `=>` (so `='static` and `=?Sized` work).
+fn is_single_eq(seq: &[TokenTree], at: usize) -> bool {
+    is_punct(&seq[at], '=')
+        && !(is_joint(&seq[at], '=')
+            && seq
+                .get(at + 1)
+                .is_some_and(|next| is_punct(next, '=') || is_punct(next, '>')))
 }
 
 /// Expands the preset whose `bound` keyword is at `i`; returns the index after its `;`.
@@ -104,7 +113,7 @@ fn expand(seq: &[TokenTree], attrs: usize, i: usize) -> syn::Result<(usize, Toke
     let keyword = seq[i].span();
     let name = &seq[i + 1];
     let eq = match seq.get(i + 2) {
-        Some(eq) if is_alone(eq, '=') => eq,
+        Some(eq) if is_single_eq(seq, i + 2) => eq,
         Some(TokenTree::Punct(p)) if p.as_char() == '<' => {
             return Err(syn::Error::new(
                 p.span(),

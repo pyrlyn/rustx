@@ -187,7 +187,9 @@ fn ends_return_type(tree: &TokenTree) -> bool {
 fn type_continues(seq: &[TokenTree], at: usize) -> bool {
     match &seq[at - 1] {
         TokenTree::Punct(p) => {
-            matches!(p.as_char(), ':' | '&' | '*' | '+' | '\'') || is_arrow(seq, at - 1)
+            matches!(p.as_char(), ':' | '&' | '*' | '+' | '\'')
+                || is_arrow(seq, at - 1)
+                || (p.as_char() == '>' && closes_for_binder(seq, at - 1))
         }
         TokenTree::Ident(word) => {
             if at >= 2 && is_punct(&seq[at - 2], '\'') {
@@ -199,6 +201,26 @@ fn type_continues(seq: &[TokenTree], at: usize) -> bool {
                 .any(|keyword| word == keyword)
         }
         _ => false,
+    }
+}
+
+/// Whether `>` at `close` closes a higher-ranked `for<..>` binder (e.g. `impl for<'a> throws`).
+fn closes_for_binder(seq: &[TokenTree], close: usize) -> bool {
+    let mut depth = 0usize;
+    let mut i = close;
+    loop {
+        if is_punct(&seq[i], '>') && !is_arrow(seq, i) {
+            depth += 1;
+        } else if is_punct(&seq[i], '<') {
+            depth = depth.saturating_sub(1);
+            if depth == 0 {
+                return i > 0 && matches!(&seq[i - 1], TokenTree::Ident(word) if word == "for");
+            }
+        }
+        if i == 0 {
+            return false;
+        }
+        i -= 1;
     }
 }
 

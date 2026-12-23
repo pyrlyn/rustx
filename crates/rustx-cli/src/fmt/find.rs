@@ -142,6 +142,14 @@ impl Finder<'_> {
                 self.named_arguments(seq, i, group);
             }
             TokenTree::Punct(punct) => match punct.as_char() {
+                '$' if next.is_some_and(string_literal) => {
+                    let at = range(&seq[i]).start..range(&seq[i + 1]).end;
+                    self.push(at, "", "");
+                }
+                '|' if punct.spacing() == Spacing::Joint && is_punct(next, '>') => {
+                    let at = range(&seq[i]).start..range(&seq[i + 1]).end;
+                    self.push(at, "| /*", "*/");
+                }
                 '~' => {
                     let post = match next {
                         Some(TokenTree::Ident(_)) => "::",
@@ -358,6 +366,10 @@ fn is_joint_punct(tree: Option<&TokenTree>) -> bool {
     matches!(tree, Some(TokenTree::Punct(p)) if p.spacing() == Spacing::Joint)
 }
 
+fn string_literal(tree: &TokenTree) -> bool {
+    matches!(tree, TokenTree::Literal(lit) if syn::parse2::<syn::LitStr>(TokenTree::Literal(lit.clone()).into()).is_ok())
+}
+
 fn is_named(tree: Option<&TokenTree>, name: &str) -> bool {
     matches!(tree, Some(TokenTree::Ident(i)) if i == name)
 }
@@ -556,6 +568,17 @@ mod tests {
         let source = "fn f() { let c = move[a.clone()] || a; let d = move[b] |x: u8| x; }";
         let expected = "fn f() { let c = move |_R0________| a; let d = move |_R1, x: u8| x; }";
         assert_eq!(round_trip(source), expected);
+    }
+
+    #[test]
+    fn string_interpolation_and_pipe_operator_round_trip() {
+        let interp = r#"fn f(n: u32) -> String { $"value = {n + 1:02}" }"#;
+        let text = round_trip(interp);
+        assert!(text.contains("_R0"), "{text}");
+
+        let pipe = "fn f(x: i32) -> i32 { x |> g |> |v| v + 1 }";
+        let text = round_trip(pipe);
+        assert!(text.contains("| /*_R0*/"), "{text}");
     }
 
     #[test]

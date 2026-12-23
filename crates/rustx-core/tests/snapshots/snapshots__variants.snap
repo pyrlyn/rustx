@@ -1,0 +1,102 @@
+---
+source: crates/rustx-core/tests/snapshots.rs
+expression: expanded
+input_file: crates/rustx-core/tests/cases/variants.rustx
+---
+pub enum Event {
+    Click { x: u32, y: u32 },
+    KeyPress(char),
+    Quit,
+}
+#[allow(dead_code)]
+impl Event {
+    #[inline]
+    pub fn is_click(&self) -> bool {
+        ::core::matches!(self, Self::Click { .. })
+    }
+    #[inline]
+    pub fn as_click(&self) -> ::core::option::Option<(&u32, &u32)> {
+        match self {
+            Self::Click { x: __rustx_v0, y: __rustx_v1 } => {
+                ::core::option::Option::Some((__rustx_v0, __rustx_v1))
+            }
+            _ => ::core::option::Option::None,
+        }
+    }
+    #[inline]
+    pub fn as_click_mut(&mut self) -> ::core::option::Option<(&mut u32, &mut u32)> {
+        match self {
+            Self::Click { x: __rustx_v0, y: __rustx_v1 } => {
+                ::core::option::Option::Some((__rustx_v0, __rustx_v1))
+            }
+            _ => ::core::option::Option::None,
+        }
+    }
+    #[inline]
+    pub fn into_click(self) -> ::core::option::Option<(u32, u32)> {
+        match self {
+            Self::Click { x: __rustx_v0, y: __rustx_v1 } => {
+                ::core::option::Option::Some((__rustx_v0, __rustx_v1))
+            }
+            _ => ::core::option::Option::None,
+        }
+    }
+    #[inline]
+    pub fn is_key_press(&self) -> bool {
+        ::core::matches!(self, Self::KeyPress(..))
+    }
+    #[inline]
+    pub fn as_key_press(&self) -> ::core::option::Option<&char> {
+        match self {
+            Self::KeyPress(__rustx_v0) => ::core::option::Option::Some(__rustx_v0),
+            _ => ::core::option::Option::None,
+        }
+    }
+    #[inline]
+    pub fn as_key_press_mut(&mut self) -> ::core::option::Option<&mut char> {
+        match self {
+            Self::KeyPress(__rustx_v0) => ::core::option::Option::Some(__rustx_v0),
+            _ => ::core::option::Option::None,
+        }
+    }
+    #[inline]
+    pub fn into_key_press(self) -> ::core::option::Option<char> {
+        match self {
+            Self::KeyPress(__rustx_v0) => ::core::option::Option::Some(__rustx_v0),
+            _ => ::core::option::Option::None,
+        }
+    }
+    #[inline]
+    pub fn is_quit(&self) -> bool {
+        ::core::matches!(self, Self::Quit)
+    }
+}
+pub enum Token<'__rustx_borrows> {
+    Word(&'__rustx_borrows str),
+    Eof,
+}
+#[allow(dead_code)]
+impl<'__rustx_borrows> Token<'__rustx_borrows> {
+    #[inline]
+    pub fn is_word(&self) -> bool {
+        ::core::matches!(self, Self::Word(..))
+    }
+    #[inline]
+    pub fn as_word(&self) -> ::core::option::Option<&&'__rustx_borrows str> {
+        match self {
+            Self::Word(__rustx_v0) => ::core::option::Option::Some(__rustx_v0),
+            _ => ::core::option::Option::None,
+        }
+    }
+    #[inline]
+    pub fn into_word(self) -> ::core::option::Option<&'__rustx_borrows str> {
+        match self {
+            Self::Word(__rustx_v0) => ::core::option::Option::Some(__rustx_v0),
+            _ => ::core::option::Option::None,
+        }
+    }
+    #[inline]
+    pub fn is_eof(&self) -> bool {
+        ::core::matches!(self, Self::Eof)
+    }
+}
