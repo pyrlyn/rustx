@@ -1,0 +1,5 @@
+error: expected an expression inside `{..}` in interpolated string
+ --> tests/fail/string_interp_empty.rs:3:10
+  |
+3 |         $"empty {}"
+  |          ^^^^^^^^^^

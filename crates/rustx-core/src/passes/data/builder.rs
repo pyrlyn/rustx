@@ -4,6 +4,7 @@ use std::collections::HashSet;
 
 use proc_macro2::{Span, TokenStream};
 use quote::{format_ident, quote_spanned};
+use syn::ext::IdentExt;
 use syn::{Ident, Item, LitStr};
 
 use super::{Data, DataField};
@@ -26,9 +27,10 @@ pub(super) fn check(
         return Err(syn::Error::new(at, msg));
     }
     for field in fields {
-        if RESERVED.iter().any(|reserved| field.ident == reserved) {
+        let plain = field.ident.unraw();
+        if RESERVED.iter().any(|reserved| plain == reserved) {
             let msg = format!(
-                "a field named `{}` collides with the `{0}` method `#[data(builder)]` adds",
+                "a field named `{}` collides with the `{plain}` method `#[data(builder)]` adds",
                 field.ident
             );
             return Err(syn::Error::new(field.ident.span(), msg));

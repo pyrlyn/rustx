@@ -98,6 +98,19 @@ mod tests {
     }
 
     #[test]
+    fn guarded_patterns_can_bind_statement_sugar_names() {
+        for name in [quote!(var), quote!(shared)] {
+            let input = quote! {
+                fn positive(value: i32) -> bool {
+                    match value { #name if #name > 0 => true, _ => false }
+                }
+            };
+            let file = try_expand(input.clone()).unwrap();
+            assert_eq!(file.into_token_stream().to_string(), input.to_string());
+        }
+    }
+
+    #[test]
     fn dyn_without_its_feature_is_an_error_naming_the_feature() {
         let without = Features { dyn_traits: false };
         let messages = |input: TokenStream| -> Vec<String> {

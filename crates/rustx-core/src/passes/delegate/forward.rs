@@ -117,5 +117,10 @@ fn method_tokens(target: &Target, method: &TraitItemFn) -> syn::Result<TokenStre
     } else {
         call
     };
-    Ok(quote_spanned!(*span=> #[inline] #sig { #call }))
+    let body = if matches!(sig.safety, syn::Safety::Unsafe(_)) {
+        quote_spanned!(*span=> unsafe { #call })
+    } else {
+        call
+    };
+    Ok(quote_spanned!(*span=> #[inline] #sig { #body }))
 }

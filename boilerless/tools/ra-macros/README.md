@@ -26,8 +26,10 @@ After switching, reload the window or run **rust-analyzer: Restart server**.
 Trailing commas are accepted outside JSON strings. Values such as `"**/*.rs"`, `"https://host"`
 and `"x,}"` remain unchanged when toggling macros. Actual line or block comments are rejected
 without rewriting the file. Settings must be a JSON object, and
-`rust-analyzer.diagnostics.disabled`, when present, must be an array of strings. Invalid input
-produces a concise error and leaves both settings and backups untouched.
+`rust-analyzer.diagnostics.disabled`, when present, must be an array of strings. The switcher
+rejects values it cannot write as UTF-8 JSON, including unpaired surrogates and non-finite
+numbers. Invalid input leaves both settings and backups untouched.
+The switcher writes the new file in full before replacing the original.
 
 These tests run in CI and `just check`; to run them separately from the repository root:
 

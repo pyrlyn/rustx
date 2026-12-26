@@ -75,7 +75,7 @@ fn preset_at(seq: &[TokenTree], i: usize) -> Option<usize> {
         return None;
     }
     match seq.get(i + 1)? {
-        TokenTree::Ident(name) if name != "as" => {}
+        TokenTree::Ident(name) if name != "as" && name != "if" => {}
         _ => return None,
     }
     let start = outer_attributes_start(seq, visibility_start(seq, i));

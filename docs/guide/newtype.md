@@ -52,7 +52,17 @@ fn check(s: &String) -> Result<(), &'static str> {
 }
 ```
 
-Flags, applied in the order written: `deref`, `as_ref`, `display` (forwarding, or `display = "{} m"`), `from_str`, `into` (`From<Newtype> for Inner`), and the operators `add`, `sub`, `mul`, `div`, `rem`. With `validate = f`, `new` returns `Result<Self, E>` and `from_str` goes through it; without it `new` is infallible. On valid Rust the same is [`#[rustx::newtype]`](attribute-macros.md).
+Flags, applied in the order written: `deref`, `as_ref`, `display` (forwarding, or `display = "{} m"`), `from_str`, `from` (`From<Inner> for Newtype`), `into` (`From<Newtype> for Inner`), and the operators `add`, `sub`, `mul`, `div`, `rem`. With `validate = f`, `new` returns `Result<Self, E>` and `from_str` goes through it; without it `new` is infallible. On valid Rust the same is [`#[rustx::newtype]`](attribute-macros.md).
+
+```rust
+#[rustx::newtype(from, into)]
+#[derive(Debug, PartialEq)]
+pub struct UserId(u64);
+
+let id: UserId = 42u64.into();
+let raw: u64 = id.into();
+assert_eq!(raw, 42);
+```
 
 [`rustx-cli sugar`](cli.md) turns a one-field tuple struct followed by exactly the impls this generates back into `#[newtype(..)]`; an impl after them that it would not generate stays as written.
 
@@ -61,4 +71,4 @@ Flags, applied in the order written: `deref`, `as_ref`, `display` (forwarding, o
 - The validator's error type is read from its signature, so `validate = f` needs `fn f(..) -> Result<(), E>` in the same item list as the struct. A standalone `#[rustx::newtype]` cannot see it: use `sugar!` or [`#[sugared]`](sugared.md) on the module.
 - `deref` and `as_ref` lend `str` or `[T]` only for a type written `String` or `Vec<T>`; there is no `DerefMut`. `display` forwards the formatter flags to the inner value.
 - The impls add no bounds: a generic newtype states `T: Display` itself.
-- Operator flags cannot be combined with `validate`, because they would build unchecked values.
+- `from` and operator flags cannot be combined with `validate`, because they would build unchecked values.

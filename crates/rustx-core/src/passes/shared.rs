@@ -7,7 +7,7 @@
 //! A token pass, because `shared s = e;` is not a Rust statement: where `shared` starts a
 //! statement (the `var` rules, `tokens::position::starts_statement`) and a name follows, it
 //! becomes `#[__rustx_shared] let s = e;`. `shared` is an ordinary identifier everywhere else, so
-//! `shared = 1`, `shared.f`, `shared(1)`, `shared as u8` and `r#shared x` stay as written.
+//! `shared = 1`, `shared.f`, `shared(1)`, `shared as u8`, `shared if guard => ..` and `r#shared x` stay as written.
 //! `shared mut s`, `shared ref s`, `shared _` and patterns other than one name (with an
 //! optional `: T`) are errors.
 //!
@@ -88,7 +88,7 @@ fn classify(shared: Span, after: &[TokenTree]) -> syn::Result<bool> {
     };
     match after {
         [TokenTree::Ident(name), rest @ ..] => match name.to_string().as_str() {
-            "as" => Ok(false),
+            "as" | "if" => Ok(false),
             "mut" => Err(syn::Error::new(
                 name.span(),
                 "a `shared` value changes through its lock, so the binding needs no `mut`; \

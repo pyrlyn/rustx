@@ -12,7 +12,7 @@ rustx = ".."
 ## Entry points
 
 - [`sugar!`](sugar-macro.md): the full vocabulary, in any crate.
-- [Attribute macros](attribute-macros.md): `#[data]`, `#[display]`, `#[delegate]`, `#[newtype]` on valid Rust.
+- [Attribute macros](attribute-macros.md): `#[data]`, `#[display]`, `#[delegate]`, `#[newtype]`, `#[variants]` on valid Rust.
 - [`#[sugared]`](sugared.md): every attribute-shaped item across a module.
 - [`.rustx` files through `build.rs`](build-rs.md): whole files of sugar, with `rustx-build`.
 - [`rustx-cli expand` and `rustx-cli sugar`](cli.md): show the expansion, or move plain Rust onto sugar.
@@ -46,6 +46,9 @@ rustx = ".."
 | 19 | [`#[borrows]` types](borrows.md) | `#[borrows] struct Lexer { src: &str }` |
 | 20 | [`#[newtype]`](newtype.md) | `#[newtype(deref, display)]` |
 | 21 | [`bound` presets](bound-presets.md) | `bound Key = Clone + Eq + Hash;` |
+| 22 | [String interpolation](string-interpolation.md) | `$"hello {user.name}, total = {a + b:.2}"` |
+| 23 | [Pipe operator](pipe-operator.md) | `raw \|> parse? \|> validate(_, &cfg)?` |
+| 24 | [`#[variants]` enum helpers](variants.md) | `#[variants(as_mut, into)]` |
 
 The number is the problem file's. General limits (no type information, one macro sees only its own input) are in [ARCHITECTURE.md](../../ARCHITECTURE.md), section h.
 

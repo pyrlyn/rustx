@@ -54,6 +54,7 @@ fn is_call_group(seq: &[TokenTree], at: usize) -> bool {
     match at.checked_sub(1).map(|before| &seq[before]) {
         Some(TokenTree::Ident(word)) => {
             word != "fn"
+                && !word.to_string().starts_with(RESERVED_PREFIX)
                 && at
                     .checked_sub(2)
                     .is_none_or(|keyword| parameter_list(seq, keyword) != Some(at))

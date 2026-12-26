@@ -28,6 +28,8 @@ pub enum AttributeMacro {
     Delegate,
     /// `#[newtype(deref, display, ..)]` on a one-field tuple struct.
     Newtype,
+    /// `#[variants]` / `#[variants(as_mut, into, all)]` on an enum.
+    Variants,
     /// `#[sugared]` on any item: every attribute-shaped sugar inside it.
     Sugared,
 }
@@ -39,6 +41,7 @@ impl AttributeMacro {
             Self::Display => "display",
             Self::Delegate => "delegate",
             Self::Newtype => "newtype",
+            Self::Variants => "variants",
             Self::Sugared => "sugared",
         }
     }
@@ -46,7 +49,7 @@ impl AttributeMacro {
     /// Whether the pass reads the macro's own attribute, so it goes back onto the item with its
     /// arguments; the others take no arguments.
     fn reads_itself(self) -> bool {
-        matches!(self, Self::Data | Self::Newtype)
+        matches!(self, Self::Data | Self::Newtype | Self::Variants)
     }
 
     /// Why the macro does not fit `item`, if it does not. A macro that would generate nothing is
@@ -54,9 +57,10 @@ impl AttributeMacro {
     fn misuse(self, item: &Item) -> Option<&'static str> {
         match (self, item) {
             (Self::Sugared, _)
-            | (Self::Data | Self::Newtype, Item::Struct(_) | Item::Enum(_) | Item::Union(_)) => {
-                None
-            }
+            | (
+                Self::Data | Self::Newtype | Self::Variants,
+                Item::Struct(_) | Item::Enum(_) | Item::Union(_),
+            ) => None,
             (Self::Display, Item::Enum(item))
                 if item.variants.iter().any(|v| has_attr(&v.attrs, "display")) =>
             {
@@ -69,6 +73,7 @@ impl AttributeMacro {
             }
             (Self::Data, _) => Some("`#[data]` needs a struct with named fields"),
             (Self::Newtype, _) => Some("`#[newtype]` needs a tuple struct with one field"),
+            (Self::Variants, _) => Some("`#[variants]` goes on an enum"),
             (Self::Display, _) => Some(
                 "`#[display]` needs an enum whose variants carry `#[display(\"..\")]`; \
                  for `#[from]` alone, use `#[sugared]`",

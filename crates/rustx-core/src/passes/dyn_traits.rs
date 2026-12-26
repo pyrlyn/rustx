@@ -38,12 +38,12 @@ use proc_macro2::{Delimiter, Group, Ident, Span, TokenStream, TokenTree};
 use quote::{format_ident, quote};
 use syn::spanned::Spanned;
 use syn::visit_mut::{self, VisitMut};
-use syn::{Attribute, ItemTrait, Meta};
+use syn::{Attribute, Block, ItemTrait, ItemTraitAlias, Meta};
 
 use crate::tokens::map_sequences_reporting;
 use crate::tokens::position::outer_attributes_start;
 use crate::tokens::punct::is_punct;
-use crate::tokens::syntax::combine;
+use crate::tokens::syntax::{combine, take_attr};
 
 /// Name of the attribute that carries `#[dyn]` from the token half to the AST half.
 const MARKER: &str = "__rustx_dyn";
@@ -86,7 +86,10 @@ pub(super) fn reject(tokens: TokenStream) -> syn::Result<()> {
 }
 
 pub(super) fn lower(file: &mut syn::File) -> syn::Result<()> {
-    let mut pass = Lower { errors: None };
+    let mut pass = Lower {
+        in_block: false,
+        errors: None,
+    };
     pass.visit_file_mut(file);
     pass.errors.map_or(Ok(()), Err)
 }
@@ -173,27 +176,78 @@ fn dyn_name(args: &Group) -> syn::Result<Ident> {
 }
 
 struct Lower {
+    in_block: bool,
     errors: Option<syn::Error>,
 }
 
 impl VisitMut for Lower {
+    fn visit_block_mut(&mut self, block: &mut Block) {
+        let was = self.in_block;
+        self.in_block = true;
+        visit_mut::visit_block_mut(self, block);
+        self.in_block = was;
+    }
+
     fn visit_item_trait_mut(&mut self, item: &mut ItemTrait) {
         if let Some(at) = item.attrs.iter().position(|a| a.path().is_ident(MARKER)) {
-            match dynosaur_attr(item, &item.attrs[at]) {
-                Ok(attr) => item.attrs[at] = attr,
-                Err(err) => combine(&mut self.errors, err),
+            let span = item.attrs[at].path().span();
+            if self.in_block {
+                item.attrs.remove(at);
+                combine(
+                    &mut self.errors,
+                    syn::Error::new(
+                        span,
+                        "`#[dyn]` traits must be declared at module scope, not inside a function \
+                         or block body",
+                    ),
+                );
+            } else {
+                match dynosaur_attr(item, &item.attrs[at]) {
+                    Ok(attr) => item.attrs[at] = attr,
+                    Err(err) => {
+                        item.attrs.remove(at);
+                        combine(&mut self.errors, err);
+                    }
+                }
             }
         }
         visit_mut::visit_item_trait_mut(self, item);
+    }
+
+    fn visit_item_trait_alias_mut(&mut self, item: &mut ItemTraitAlias) {
+        if let Some(attr) = take_attr(&mut item.attrs, MARKER) {
+            combine(
+                &mut self.errors,
+                syn::Error::new(
+                    attr.path().span(),
+                    "`#[dyn]` goes on a trait, to make it usable as a dyn type",
+                ),
+            );
+        }
+        visit_mut::visit_item_trait_alias_mut(self, item);
     }
 }
 
 /// The `dynosaur` attribute that replaces `marker` on `item`.
 fn dynosaur_attr(item: &ItemTrait, marker: &Attribute) -> syn::Result<Attribute> {
     let span = marker.path().span();
-    let name = match &marker.meta {
-        Meta::Path(_) => format_ident!("Dyn{}", item.ident, span = span),
-        _ => marker.parse_args::<Ident>()?,
+    if item.ident.to_string().starts_with("r#") {
+        return Err(syn::Error::new(
+            item.ident.span(),
+            "`#[dyn]` cannot be used on a trait with a raw identifier name",
+        ));
+    }
+    let name = if matches!(&marker.meta, Meta::Path(_)) {
+        format_ident!("Dyn{}", item.ident, span = span)
+    } else {
+        let given = marker.parse_args::<Ident>()?;
+        if given.to_string().starts_with("r#") {
+            return Err(syn::Error::new(
+                given.span(),
+                "`#[dyn(..)]` does not support raw identifier names",
+            ));
+        }
+        given
     };
     let (vis, ident) = (&item.vis, &item.ident);
     Ok(syn::parse_quote_spanned! {span=>
@@ -246,13 +300,13 @@ mod tests {
         assert_eq!(
             desugar(quote! {
                 #[dyn(AnyStore)] pub(crate) trait Store { async fn get(&self) -> u8; }
-                #[dyn(r#Raw)] trait Private { fn f(&self); }
+                #[dyn(Custom)] trait Private { fn f(&self); }
             })
             .ok(),
             Some(reprint(quote! {
                 #[::rustx::dynosaur::dynosaur(pub(crate) AnyStore = dyn(box) Store)]
                 pub(crate) trait Store { async fn get(&self) -> u8; }
-                #[::rustx::dynosaur::dynosaur(r#Raw = dyn(box) Private)]
+                #[::rustx::dynosaur::dynosaur(Custom = dyn(box) Private)]
                 trait Private { fn f(&self); }
             }))
         );
@@ -280,11 +334,10 @@ mod tests {
     }
 
     #[test]
-    fn traits_in_modules_and_function_bodies_are_lowered() {
+    fn traits_in_modules_are_lowered_and_function_bodies_are_rejected() {
         assert_eq!(
             desugar(quote! {
                 mod m { #[dyn] pub trait A { async fn a(&self); } }
-                fn f() { #[dyn] trait B { async fn b(&self); } }
             })
             .ok(),
             Some(reprint(quote! {
@@ -292,11 +345,33 @@ mod tests {
                     #[::rustx::dynosaur::dynosaur(pub DynA = dyn(box) A)]
                     pub trait A { async fn a(&self); }
                 }
-                fn f() {
-                    #[::rustx::dynosaur::dynosaur(DynB = dyn(box) B)]
-                    trait B { async fn b(&self); }
-                }
             }))
+        );
+        assert_eq!(
+            errors(quote! {
+                fn f() { #[dyn] trait B { async fn b(&self); } }
+            }),
+            [
+                "`#[dyn]` traits must be declared at module scope, not inside a function or block body"
+            ]
+        );
+        assert_eq!(
+            errors(quote! {
+                #[dyn] trait Alias = Send + Sync;
+            }),
+            ["`#[dyn]` goes on a trait, to make it usable as a dyn type"]
+        );
+        assert_eq!(
+            errors(quote! {
+                #[dyn(r#Raw)] trait Private { fn f(&self); }
+            }),
+            ["`#[dyn(..)]` does not support raw identifier names"]
+        );
+        assert_eq!(
+            errors(quote! {
+                #[dyn] trait r#type { async fn f(&self); }
+            }),
+            ["`#[dyn]` cannot be used on a trait with a raw identifier name"]
         );
     }
 

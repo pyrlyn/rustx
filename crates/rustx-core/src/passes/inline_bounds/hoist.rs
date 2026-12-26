@@ -240,7 +240,7 @@ impl<'k> Header<'k> {
     }
 
     /// An explicit inline bound: declares `name` unless it is in scope; a known type is an error.
-    fn bound(&mut self, name: &Ident, colon: Span, bounds: Bounds) {
+    fn bound(&mut self, name: &Ident, colon: Span, mut bounds: Bounds) {
         if !self.in_scope(name) {
             if self.known.is_type(name) {
                 let message =
@@ -250,15 +250,23 @@ impl<'k> Header<'k> {
             }
             self.declare(name);
         }
+        for bound in &mut bounds {
+            self.visit_type_param_bound_mut(bound);
+        }
         self.predicate(name, colon, bounds);
     }
 
-    /// A struct bound borrowed for `name`: only when `name` is neither in scope nor a type.
+    /// A struct bound borrowed for `name`: when `name` is neither already in outer scope nor a
+    /// known type, or was introduced by an inline bound in this same signature.
     fn inherit(&mut self, name: &Ident, bounds: Bounds) {
-        if self.in_scope(name) || self.known.is_type(name) {
+        if !self.in_scope(name) {
+            if self.known.is_type(name) {
+                return;
+            }
+            self.declare(name);
+        } else if !self.added.contains(name) {
             return;
         }
-        self.declare(name);
         if !bounds.is_empty() {
             self.predicate(name, name.span(), bounds);
         }
@@ -388,9 +396,11 @@ impl VisitMut for Header<'_> {
                     }
                 }
             }
-            self.inherit_adt(&ty.path);
         }
         visit_mut::visit_type_path_mut(self, ty);
+        if ty.qself.is_none() {
+            self.inherit_adt(&ty.path);
+        }
     }
 
     // Expressions (array lengths, const arguments) belong to no signature.

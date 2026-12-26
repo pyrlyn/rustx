@@ -106,6 +106,7 @@ struct Request {
     at: usize,
     owner: ItemStruct,
     field: Member,
+    field_attrs: Vec<syn::Attribute>,
     ty: Type,
     delegation: Delegation,
 }
@@ -166,19 +167,27 @@ impl Walk {
                 .ident
                 .clone()
                 .map_or_else(|| Member::Unnamed(Index::from(index)), Member::Named);
+            let mut field_delegations = Vec::new();
             while let Some(attr) = take_attr(&mut field.attrs, ATTR) {
                 match spec::parse(&attr) {
-                    Ok(delegations) => {
-                        taken.push((member.clone(), field.ty.clone(), delegations));
-                    }
+                    Ok(delegations) => field_delegations.push(delegations),
                     Err(err) => self.fail(err),
                 }
+            }
+            let field_attrs = field.attrs.clone();
+            for delegations in field_delegations {
+                taken.push((
+                    member.clone(),
+                    field_attrs.clone(),
+                    field.ty.clone(),
+                    delegations,
+                ));
             }
         }
         // Cloned once the attributes are off, so the impl header sees the struct as rustc will.
         let clean = owner.clone();
         let mut seen: HashMap<String, Member> = HashMap::new();
-        for (member, ty, delegations) in taken {
+        for (member, field_attrs, ty, delegations) in taken {
             let ty = named_type(owner, ty);
             for delegation in delegations {
                 let key = last_segment(&delegation.path);
@@ -196,6 +205,7 @@ impl Walk {
                     at,
                     owner: clean.clone(),
                     field: member.clone(),
+                    field_attrs: field_attrs.clone(),
                     ty: ty.clone(),
                     delegation,
                 });
@@ -243,6 +253,7 @@ impl Walk {
         let tr = path.to_token_stream();
         let mut generated = syn::parse2(header.implement(span, &tr, &quote!(#(#items)*)))?;
         inherit_conditions(&owner.attrs, &mut generated);
+        inherit_conditions(&request.field_attrs, &mut generated);
         Ok(Some(generated))
     }
 
@@ -268,6 +279,13 @@ impl Walk {
                 );
                 return Err(syn::Error::new_spanned(path, message));
             };
+            if local.unsafety.is_some() {
+                let message = format!(
+                    "`{name}` is an `unsafe trait` and cannot be delegated automatically; \
+                     write `unsafe impl {name}` by hand"
+                );
+                return Err(syn::Error::new_spanned(path, message));
+            }
             if !local.generics.params.is_empty() {
                 let message = format!(
                     "`{name}` has generic parameters; list the methods to forward with the \

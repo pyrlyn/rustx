@@ -1,0 +1,18 @@
+---
+source: crates/rustx-core/tests/snapshots.rs
+expression: expanded
+input_file: crates/rustx-core/tests/cases/pipe.rustx
+---
+use std::sync::Arc;
+fn parse_num(raw: &str) -> Result<i32, std::num::ParseIntError> {
+    raw.trim().parse()
+}
+fn clamp(lo: i32, val: i32, hi: i32) -> i32 {
+    val.clamp(lo, hi)
+}
+fn add(a: i32, b: i32) -> i32 {
+    a + b
+}
+fn pipeline(raw: &str) -> Result<Arc<i32>, std::num::ParseIntError> {
+    Ok(Arc::new((|v| v * 2)(clamp(0, add(parse_num(raw)?, 1), 10))))
+}

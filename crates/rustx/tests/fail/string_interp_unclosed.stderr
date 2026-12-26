@@ -1,0 +1,5 @@
+error: unclosed `{` in interpolated string; write `{{` for a literal `{`
+ --> tests/fail/string_interp_unclosed.rs:3:10
+  |
+3 |         $"unclosed {x"
+  |          ^^^^^^^^^^^^^

@@ -49,8 +49,15 @@ pub fn newtype(args: TokenStream, item: TokenStream) -> TokenStream {
     expand_attribute(AttributeMacro::Newtype, args.into(), item.into()).into()
 }
 
+/// Adds `is_*` predicates and `as_*` (and, with `as_mut`, `into`, or `all`, `as_*_mut` and
+/// `into_*`) extractors to every variant of an enum.
+#[proc_macro_attribute]
+pub fn variants(args: TokenStream, item: TokenStream) -> TokenStream {
+    expand_attribute(AttributeMacro::Variants, args.into(), item.into()).into()
+}
+
 /// Applies every sugar that is valid Rust syntax inside the item: `#[data]`, `#[delegate(..)]`
-/// fields, `#[display("..")]` and `#[from]`, `#[newtype(..)]`, `#[borrows]`.
+/// fields, `#[display("..")]` and `#[from]`, `#[newtype(..)]`, `#[variants(..)]`, `#[borrows]`.
 ///
 /// Named `sugared` because `sugar!` already takes the name: macros of every kind share one
 /// namespace.

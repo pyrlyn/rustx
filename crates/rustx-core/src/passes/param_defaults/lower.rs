@@ -9,14 +9,14 @@ use quote::{format_ident, quote_spanned};
 use syn::spanned::Spanned;
 use syn::visit_mut::VisitMut;
 use syn::{
-    Attribute, Block, Expr, FnArg, Pat, PatIdent, PatType, Signature, Stmt, Type, TypeImplTrait,
-    UnOp,
+    Attribute, BinOp, Block, Expr, FnArg, Pat, PatIdent, PatType, Signature, Stmt, Type,
+    TypeImplTrait, UnOp,
 };
 
 use super::marker::MARKER;
 use super::{ParamDefault, default_of};
 use crate::passes::signatures::for_each_signature;
-use crate::tokens::syntax::{combine, take_attr};
+use crate::tokens::syntax::{combine, conditional_attributes, take_attr};
 
 pub(super) fn lower(file: &mut syn::File) -> syn::Result<()> {
     for_each_signature(file, signature)
@@ -125,19 +125,43 @@ fn unwrap(param: &mut PatType, index: usize, eq: Span, expr: &Expr) -> syn::Resu
     } else {
         quote_spanned!(eq=> : #ty)
     };
-    let stmt = syn::parse2(quote_spanned!(eq=> let #pat #annotation = #value;))?;
+    let cfgs = conditional_attributes(&param.attrs);
+    let stmt = syn::parse2(quote_spanned!(eq=> #(#cfgs)* let #pat #annotation = #value;))?;
     *param.ty = syn::parse2(quote_spanned!(eq=> ::core::option::Option<#ty>))?;
     Ok(stmt)
 }
 
-/// Whether `expr` is a literal, a path, or arithmetic, casts, tuples and arrays of those.
+/// Whether `expr` is a literal, a path, or pure non-dividing arithmetic, casts, tuples and arrays
+/// of those. Assignment operators, division and remainder are excluded so eager `unwrap_or`
+/// cannot cause side effects or divide-by-zero panics when an argument is passed.
 pub(crate) fn is_constant(expr: &Expr) -> bool {
     match expr {
         Expr::Lit(_) | Expr::Path(_) => true,
         Expr::Unary(unary) => {
             matches!(unary.op, UnOp::Neg(_) | UnOp::Not(_)) && is_constant(&unary.expr)
         }
-        Expr::Binary(binary) => is_constant(&binary.left) && is_constant(&binary.right),
+        Expr::Binary(binary) => {
+            matches!(
+                binary.op,
+                BinOp::Add(_)
+                    | BinOp::Sub(_)
+                    | BinOp::Mul(_)
+                    | BinOp::And(_)
+                    | BinOp::Or(_)
+                    | BinOp::BitXor(_)
+                    | BinOp::BitAnd(_)
+                    | BinOp::BitOr(_)
+                    | BinOp::Shl(_)
+                    | BinOp::Shr(_)
+                    | BinOp::Eq(_)
+                    | BinOp::Lt(_)
+                    | BinOp::Le(_)
+                    | BinOp::Ne(_)
+                    | BinOp::Ge(_)
+                    | BinOp::Gt(_)
+            ) && is_constant(&binary.left)
+                && is_constant(&binary.right)
+        }
         Expr::Cast(cast) => is_constant(&cast.expr),
         Expr::Paren(paren) => is_constant(&paren.expr),
         Expr::Group(group) => is_constant(&group.expr),

@@ -69,4 +69,5 @@ mod store {
 - The problem file sketches boxing wherever the trait is used as `dyn`; instead the trait is marked once, and the generated type is written where `dyn Trait` would be (`&DynStore<'_>`, `DynStore::from_ref(&x)`, `DynStore::new_box(x)`). `dyn Trait` and `~Trait` are not rewritten to it.
 - Only inside `sugar!`: rustc rejects the keyword path `#[dyn]` before an attribute macro sees the item.
 - The expansion names `::rustx::dynosaur`, so the `rustx` dependency must not be renamed. dynosaur's `bridge(..)` is not exposed.
-- `#[dyn]` on anything but a trait, twice, or with a malformed argument is an error.
+- `#[dyn]` traits must be declared at module scope, not inside a function or block body (`dynosaur`'s generated helper module resolves the trait via `super`).
+- `#[dyn]` on anything but a trait, twice, with a raw identifier name, or with a malformed argument is an error.

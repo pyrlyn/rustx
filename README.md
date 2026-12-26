@@ -1,6 +1,6 @@
 # Rustx
 
-Rustx is a syntax layer over Rust. It stays as close to Rust as possible and only simplifies the places people find hardest to read and write. Everything desugars into ordinary Rust through procedural macros built on `syn`; there is no custom compiler. There are two entry points: `sugar! { .. }` for the full vocabulary and attribute macros (`#[data]`, `#[display]`, `#[delegate]`, `#[newtype]`, `#[sugared]`) for code that is already valid Rust.
+Rustx is a syntax layer over Rust. It stays as close to Rust as possible and only simplifies the places people find hardest to read and write. Everything desugars into ordinary Rust through procedural macros built on `syn`; there is no custom compiler. There are two entry points: `sugar! { .. }` for the full vocabulary and attribute macros (`#[data]`, `#[display]`, `#[delegate]`, `#[newtype]`, `#[variants]`, `#[sugared]`) for code that is already valid Rust.
 
 Status: early implementation. M0–M9 are in: every item of the catalog below works in `sugar!`, the attribute-shaped ones also as attribute macros and under `#[sugared]`; `.rustx` files desugar through `build.rs`; `rustx-cli` expands, formats (`fmt`) and converts plain Rust back into sugar (`sugar`: `var`, method generics, `rc`/`weak`, `~Trait`, `iter`, string literals, `into`, `throws`, parameter and field defaults, inline bounds). Valid Rust passes through unchanged. See the [user guide](docs/guide/README.md); later work is in [roadmap.md](roadmap.md).
 
@@ -70,6 +70,9 @@ Each file shows the problem in short form, then a detailed example in valid Rust
 | 19 | [Lifetime parameters spreading through structs](problems/19-struct-lifetimes.md) | `#[borrows] struct Lexer { src: &str }` |
 | 20 | [Newtype boilerplate](problems/20-newtypes.md) | `#[newtype(deref, display, from_str)]` |
 | 21 | [Repeated bound sets](problems/21-bound-aliases.md) | `bound Key = Clone + Eq + Hash;` |
+| 22 | [String interpolation with expressions](problems/22-string-interpolation.md) | `$"hello {user.name}, total = {a + b:.2}"` |
+| 23 | [Pipe operator for left-to-right pipelines](problems/23-pipe-operator.md) | `raw \|> parse? \|> validate(_, &cfg)?` |
+| 24 | [Enum variant predicates and extractors](problems/24-enum-variants.md) | `#[variants(as_mut, into)]` |
 
 ## Related projects
 

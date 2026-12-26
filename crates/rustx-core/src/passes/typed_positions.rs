@@ -361,10 +361,12 @@ impl<C: Convert> Walk<'_, C> {
         let Some((name, qualifier)) = path_target(&call.func, self.owner) else {
             return;
         };
-        let shapes = self
-            .declared
-            .fns
-            .path_call(&name.to_string(), qualifier.as_deref());
+        let key = name.to_string();
+        // A local or parameter with the same name shadows any free fn in scope.
+        if qualifier.is_none() && self.frames.iter().any(|frame| frame.contains_key(&key)) {
+            return;
+        }
+        let shapes = self.declared.fns.path_call(&key, qualifier.as_deref());
         let Some((first, rest)) = shapes.split_first() else {
             return;
         };

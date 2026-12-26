@@ -1,0 +1,18 @@
+---
+source: crates/rustx-core/tests/snapshots.rs
+expression: expanded
+input_file: crates/rustx-core/tests/cases/string_interp.rustx
+---
+struct Item {
+    name: String,
+    cents: u32,
+}
+fn summary(item: &Item, qty: u32) -> String {
+    ::std::format!(
+        "{{ok}} x{} {}: ${}.{:02} ({:>3})", qty, item.name, item.cents * qty / 100, item
+        .cents * qty % 100, item.name.len()
+    )
+}
+fn raw_interp(s: &str) -> String {
+    ::std::format!("quoted \"{}\" -> {}", s, s.parse:: < u32 > ().unwrap_or(0))
+}

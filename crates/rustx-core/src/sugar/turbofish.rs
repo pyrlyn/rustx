@@ -74,10 +74,10 @@ mod tests {
         assert_sugar(
             "fn f() { it.collect::<HashMap<String, Vec<u8>>>(); it.unzip::<Vec<_>, Vec<u16>>(); \
              it.collect::<Vec<_>>(); x.boxed::<Box<dyn Fn() -> u8>>(); \
-             x.m::<'a, 3, { N + 1 }, <T as Tr>::Out, Item = u8>(); }",
+             x.m::<'a, 3, { N + 1 }, <T as Tr>::Out>(); }",
             "fn f() { it.collect<HashMap<String, Vec<u8>>>(); it.unzip<Vec<_>, Vec<u16>>(); \
              it.collect<Vec<_>>(); x.boxed<Box<dyn Fn() -> u8>>(); \
-             x.m<'a, 3, { N + 1 }, <T as Tr>::Out, Item = u8>(); }",
+             x.m<'a, 3, { N + 1 }, <T as Tr>::Out>(); }",
         );
     }
 

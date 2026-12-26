@@ -7,7 +7,7 @@
 //!
 //! - Statement start: the start of a token sequence (file, block, closure or match-arm body),
 //!   after `;`, after a `{ .. }` block, or after an outer or inner attribute.
-//! - Binding: an identifier other than `as` follows (`var as u8` is a cast). `var = 1`,
+//! - Binding: an identifier other than `as` (cast) or `if` (match guard) follows. `var = 1`,
 //!   `var += 1`, `var.f()`, `var(1)`, `var[0] = 1`, `var;` and `r#var x` are left alone.
 //!
 //! Patterns: `var` means exactly `let mut`, so it accepts what `let mut` accepts: one name,
@@ -66,7 +66,7 @@ fn classify(var: Span, after: &[TokenTree]) -> Use {
     match after {
         [TokenTree::Ident(name), rest @ ..] => {
             let message = match name.to_string().as_str() {
-                "as" => return Use::Identifier,
+                "as" | "if" => return Use::Identifier,
                 "mut" => "`var` already makes the binding mutable; remove `mut`",
                 "ref" => "`var` binds by value; write `let ref mut x` for a mutable reference",
                 "_" => "`var _` binds no name to mutate; write `let _`",
