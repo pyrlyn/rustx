@@ -3,8 +3,11 @@
 | Program | How to install | Why here | Source |
 | --- | --- | --- | --- |
 | rustc, cargo | rustup (`rust-toolchain.toml`) | Build | https://github.com/rust-lang/rust |
-| cargo-nextest | cargo install / taiki-e/install-action in CI | Test runner | https://github.com/nextest-rs/nextest |
-| just | cargo install / brew | Task runner (`just check`) | https://github.com/casey/just |
+| cargo-nextest | mise (`mise.toml`) or cargo install | Test runner | https://github.com/nextest-rs/nextest |
+| just | mise (`mise.toml`), cargo install or brew | Task runner (`just check`) | https://github.com/casey/just |
+| mise | https://mise.jdx.dev/installing-mise.html | Installs the tools `mise.toml` pins, locally and in CI | https://github.com/jdx/mise |
+| cue | mise (`mise.toml`) | Generates `.github/workflows/{ci,ci-command}.yml` from `ci/workflows.cue` (`mise run ci:gen`) | https://github.com/cue-lang/cue |
+| python | mise (`mise.toml`) | `boilerless/tools/ra-macros` tests, and reading the MSRV in CI | https://github.com/python/cpython |
 
 ## cargo
 

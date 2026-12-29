@@ -1,72 +1,299 @@
+# Generated from ci/workflows.cue; run mise run ci:gen.
 name: CI
-
-on:
+"on":
   push:
-    branches: [main]
+    branches:
+      - main
   pull_request:
-
-permissions:
-  contents: read
-
+    types:
+      - opened
+      - reopened
+      - ready_for_review
+  schedule:
+    - cron: 17 4 * * 1
+  workflow_dispatch: {}
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
+  group: ci-${{ github.event.pull_request.head.label || format('{0}:{1}', github.repository_owner, github.ref_name) }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+env:
+  CARGO_TERM_COLOR: always
+  MISE_AUTO_INSTALL: "false"
 jobs:
-  # Which runner the macOS jobs use: pyrlyn/ci's macos-runner action reads the MACOS_RUNNER
-  # variable (unset or `hosted` = the hosted label, `xcode-27-local` = the dedicated Mac).
-  macos-runner:
+  fmt:
+    name: fmt
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      value: ${{ steps.r.outputs.value }}
-    steps:
-      - id: r
-        uses: pyrlyn/ci/.github/actions/macos-runner@main
-        with:
-          runner: ${{ vars.MACOS_RUNNER }}
-          value: '["macos-latest"]'
-
-  check:
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        os: ${{ fromJSON(vars.MACOS_CI_DISABLED == 'true' && '["ubuntu-latest", "windows-latest"]' || '["ubuntu-latest", "macos-latest", "windows-latest"]') }}
-    needs: macos-runner
-    # MACOS_RUNNER (pyrlyn/ci macos-runner): unset/hosted = the hosted label, xcode-27-local = the dedicated Mac (fork PRs keep the hosted label)
-    runs-on: ${{ startsWith(matrix.os, 'macos') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON(needs.macos-runner.outputs.value)[0] || matrix.os }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # rust-toolchain.toml picks the toolchain; rustup installs it on first use.
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-      - uses: taiki-e/install-action@1e29709c0ec63babbe8f266397a465f29a825f91 # v2
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          tool: cargo-nextest,just
-      - run: cargo fmt --all --check
-      - run: cargo fmt --manifest-path boilerless/Cargo.toml --all --check
-      - run: cargo clippy --workspace --all-targets -- -D warnings
-      - run: cargo clippy --manifest-path boilerless/Cargo.toml --workspace --all-targets -- -D warnings
+          version: "2026.11.14"
+          install_args: rust
+      - run: mise exec -- cargo fmt --all --check
+      - run: mise exec -- cargo fmt --manifest-path boilerless/Cargo.toml --all --check
+      - if: failure()
+        uses: pyrlyn/ci/.github/actions/stop-run@6ef9d2e4bb1b1e1bcd3b33fad962d0de7e29d106
+  clippy:
+    name: clippy
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          version: "2026.11.14"
+          install_args: rust
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - run: mise exec -- cargo clippy --workspace --all-targets -- -D warnings
+      - run: mise exec -- cargo clippy --manifest-path boilerless/Cargo.toml --workspace --all-targets -- -D warnings
+      - if: failure()
+        uses: pyrlyn/ci/.github/actions/stop-run@6ef9d2e4bb1b1e1bcd3b33fad962d0de7e29d106
+  msrv:
+    name: msrv
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          version: "2026.11.14"
+          install_args: rust python
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - name: Check workspace at the declared MSRV
+        run: |-
+          msrv="$(mise exec -- python -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["rust-version"])')"
+          mise install "rust@$msrv"
+          mise exec "rust@$msrv" -- cargo check --workspace
+      - if: failure()
+        uses: pyrlyn/ci/.github/actions/stop-run@6ef9d2e4bb1b1e1bcd3b33fad962d0de7e29d106
+  cue:
+    name: cue
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          version: "2026.11.14"
+          install_args: cue
+      - name: Vet the CUE and check the generated workflows
+        env:
+          MISE_TASK_RUN_AUTO_INSTALL: "false"
+        run: mise run ci:check
+      - if: failure()
+        uses: pyrlyn/ci/.github/actions/stop-run@6ef9d2e4bb1b1e1bcd3b33fad962d0de7e29d106
+  codeql:
+    name: codeql / ${{ matrix.language }}
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: write
+      security-events: write
+    strategy:
+      fail-fast: true
+      matrix:
+        language:
+          - actions
+          - rust
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@24c54180a607b1449ed407dd24f251e4e9147c8d # v4.38.3
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          queries: security-and-quality
+      - uses: github/codeql-action/analyze@24c54180a607b1449ed407dd24f251e4e9147c8d # v4.38.3
+        with:
+          category: /language:${{ matrix.language }}
+      - if: failure()
+        uses: pyrlyn/ci/.github/actions/stop-run@6ef9d2e4bb1b1e1bcd3b33fad962d0de7e29d106
+  semgrep:
+    name: semgrep
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: write
+      security-events: write
+    container:
+      image: semgrep/semgrep@sha256:acaac22ffc7b7cc5926de0751b223bce0b2491c33d18422fa72f632c78d81198
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Semgrep scan
+        run: semgrep scan --config p/default --sarif --output semgrep.sarif --metrics off
+      - name: Drop nosemgrep-suppressed results
+        if: always() && hashFiles('semgrep.sarif') != ''
+        run: |-
+          python3 - <<'PY'
+          import json
+
+          with open("semgrep.sarif", encoding="utf-8") as f:
+              sarif = json.load(f)
+          dropped = 0
+          for run in sarif.get("runs", []):
+              results = run.get("results", [])
+              kept = [r for r in results if not r.get("suppressions")]
+              dropped += len(results) - len(kept)
+              run["results"] = kept
+          with open("semgrep.sarif", "w", encoding="utf-8") as f:
+              json.dump(sarif, f)
+          print(f"dropped {dropped} nosemgrep-suppressed result(s)")
+          PY
+      - uses: github/codeql-action/upload-sarif@24c54180a607b1449ed407dd24f251e4e9147c8d # v4.38.3
+        if: always() && hashFiles('semgrep.sarif') != ''
+        with:
+          sarif_file: semgrep.sarif
+          category: semgrep
+      - if: failure()
+        uses: pyrlyn/ci/.github/actions/stop-run@6ef9d2e4bb1b1e1bcd3b33fad962d0de7e29d106
+  linux:
+    name: test / ${{ matrix.os }}
+    needs:
+      - fmt
+      - clippy
+      - msrv
+      - cue
+      - codeql
+      - semgrep
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ${{ startsWith(matrix.os, 'macos') && vars.MACOS_RUNNER != '' && vars.MACOS_RUNNER != 'hosted' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.MACOS_RUNNER || matrix.os }}
+    strategy:
+      fail-fast: true
+      matrix:
+        os:
+          - ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          install_args: rust python cargo:cargo-nextest
+          version: "2026.11.14"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - if: matrix.os != 'ubuntu-latest'
+        run: mise exec -- cargo clippy --workspace --all-targets -- -D warnings
+      - if: matrix.os != 'ubuntu-latest'
+        run: mise exec -- cargo clippy --manifest-path boilerless/Cargo.toml --workspace --all-targets -- -D warnings
       - name: tests skipped (SKIP_CI_TESTS)
         if: vars.SKIP_CI_TESTS == 'true' || env.SKIP_CI_TESTS == 'true'
         run: echo "::notice title=SKIP_CI_TESTS::tests skipped by SKIP_CI_TESTS"
       - if: vars.SKIP_CI_TESTS != 'true' && env.SKIP_CI_TESTS != 'true'
-        run: cargo nextest run --workspace
+        run: mise exec -- cargo nextest run --workspace
       - if: vars.SKIP_CI_TESTS != 'true' && env.SKIP_CI_TESTS != 'true'
-        run: cargo test --workspace --doc
+        run: mise exec -- cargo test --workspace --doc
       - if: vars.SKIP_CI_TESTS != 'true' && env.SKIP_CI_TESTS != 'true'
-        run: cargo test --manifest-path boilerless/Cargo.toml --workspace
-      - run: python3 -m unittest discover boilerless/tools/ra-macros/tests
-
-  msrv:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+        run: mise exec -- cargo test --manifest-path boilerless/Cargo.toml --workspace
+      - run: mise exec -- python -m unittest discover boilerless/tools/ra-macros/tests
+  desktop:
+    name: test / ${{ matrix.os }}
+    needs:
+      - linux
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ${{ startsWith(matrix.os, 'macos') && vars.MACOS_RUNNER != '' && vars.MACOS_RUNNER != 'hosted' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.MACOS_RUNNER || matrix.os }}
+    strategy:
+      fail-fast: true
+      matrix:
+        os: ${{ fromJSON(vars.MACOS_CI_DISABLED == 'true' && '["windows-latest"]' || '["macos-latest", "windows-latest"]') }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: rustup toolchain install 1.97 --profile minimal
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          install_args: rust python cargo:cargo-nextest
+          version: "2026.11.14"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-      - run: cargo +1.97 check --workspace
+      - if: matrix.os != 'ubuntu-latest'
+        run: mise exec -- cargo clippy --workspace --all-targets -- -D warnings
+      - if: matrix.os != 'ubuntu-latest'
+        run: mise exec -- cargo clippy --manifest-path boilerless/Cargo.toml --workspace --all-targets -- -D warnings
+      - name: tests skipped (SKIP_CI_TESTS)
+        if: vars.SKIP_CI_TESTS == 'true' || env.SKIP_CI_TESTS == 'true'
+        run: echo "::notice title=SKIP_CI_TESTS::tests skipped by SKIP_CI_TESTS"
+      - if: vars.SKIP_CI_TESTS != 'true' && env.SKIP_CI_TESTS != 'true'
+        run: mise exec -- cargo nextest run --workspace
+      - if: vars.SKIP_CI_TESTS != 'true' && env.SKIP_CI_TESTS != 'true'
+        run: mise exec -- cargo test --workspace --doc
+      - if: vars.SKIP_CI_TESTS != 'true' && env.SKIP_CI_TESTS != 'true'
+        run: mise exec -- cargo test --manifest-path boilerless/Cargo.toml --workspace
+      - run: mise exec -- python -m unittest discover boilerless/tools/ra-macros/tests
+  gate:
+    name: pipeline / gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs:
+      - fmt
+      - clippy
+      - msrv
+      - cue
+      - codeql
+      - semgrep
+      - linux
+      - desktop
+    if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
+    steps:
+      - name: Required jobs passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |-
+          bad=$(jq -r 'to_entries[] | select(.value.result != "success") | "\(.key): \(.value.result)"' <<<"$NEEDS")
+          if [ -n "$bad" ]; then
+            echo "$bad"
+            echo "::error::a required job did not succeed"
+            exit 1
+          fi
+  manual-result:
+    name: manual result
+    needs:
+      - fmt
+      - clippy
+      - msrv
+      - cue
+      - codeql
+      - semgrep
+      - linux
+      - desktop
+      - gate
+    if: always() && github.event_name == 'workflow_dispatch'
+    permissions:
+      statuses: write
+    uses: pyrlyn/ci/.github/workflows/ci-report.yml@6ef9d2e4bb1b1e1bcd3b33fad962d0de7e29d106
+    with:
+      needs: ${{ toJSON(needs) }}
+      required: pipeline / gate=gate
+permissions:
+  contents: read

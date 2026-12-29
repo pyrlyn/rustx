@@ -1,0 +1,21 @@
+[settings]
+# Read Rust's channel, profile and components from rust-toolchain.toml.
+idiomatic_version_file_enable_tools = ["rust"]
+
+[tools]
+just = "1.59.0"
+"cargo:cargo-nextest" = "0.9.148"
+cue = "0.18.0"
+python = "3.12.15"
+
+[tasks."ci:gen"]
+description = "Generate GitHub Actions workflows from CUE"
+run = "bash scripts/cue-ci.sh generate"
+
+[tasks."ci:check"]
+description = "Check that CUE and the committed workflows match"
+run = "bash scripts/cue-ci.sh check"
+
+[tasks.qa]
+description = "Run the full local Rustx QA gate"
+run = "just check"
