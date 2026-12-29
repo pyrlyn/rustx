@@ -1,5 +1,30 @@
 # Rustx
 
+## Installation
+
+The steps below are also in [docs/Status.md](docs/Status.md), which the project site uses.
+
+rustx v0.1.0 is not published to crates.io: the names `rustx`, `rustx-core` and `rustx-macros`
+are taken there by other projects, and the release has no binary assets. Use the tagged source
+from GitHub as a Git dependency:
+
+```toml
+[dependencies]
+rustx = { git = "https://github.com/pyrlyn/rustx", tag = "v0.1.0" }
+
+# Only for .rustx files desugared by build.rs:
+[build-dependencies]
+rustx-build = { git = "https://github.com/pyrlyn/rustx", tag = "v0.1.0" }
+```
+
+The `rustx-cli` command-line tool (`expand`, `fmt`, `sugar`) is built from the same tag:
+
+```sh
+cargo install --git https://github.com/pyrlyn/rustx --tag v0.1.0 rustx-cli
+```
+
+See the [user guide](docs/guide/README.md).
+
 Rustx is a syntax layer over Rust. It stays as close to Rust as possible and only simplifies the places people find hardest to read and write. Everything desugars into ordinary Rust through procedural macros built on `syn`; there is no custom compiler. There are two entry points: `sugar! { .. }` for the full vocabulary and attribute macros (`#[data]`, `#[display]`, `#[delegate]`, `#[newtype]`, `#[variants]`, `#[sugared]`) for code that is already valid Rust.
 
 Status: early implementation. M0–M9 are in: every item of the catalog below works in `sugar!`, the attribute-shaped ones also as attribute macros and under `#[sugared]`; `.rustx` files desugar through `build.rs`; `rustx-cli` expands, formats (`fmt`) and converts plain Rust back into sugar (`sugar`: `var`, method generics, `rc`/`weak`, `~Trait`, `iter`, string literals, `into`, `throws`, parameter and field defaults, inline bounds). Valid Rust passes through unchanged. See the [user guide](docs/guide/README.md); later work is in [roadmap.md](roadmap.md).
