@@ -1,5 +1,15 @@
 # AGENTS.md — Rustx
 
+Before changes, read the current
+[Pyrlyn organization policy](https://github.com/pyrlyn/.github/blob/main/docs/Home.md),
+including the Markdown filename rule. Apply only
+[engineering profiles](https://github.com/pyrlyn/.github/blob/main/docs/profiles/index.md)
+relevant to this repository.
+
+Follow more-specific project and nested agent instructions without silently waiving
+mandatory organization safety or owner-approval rules. If applicable instructions conflict
+or the canonical policy is unavailable for a policy-sensitive change, ask the maintainer.
+
 If an `AGENTS.md` or `CLAUDE.md` exists higher in the tree, follow it too; on conflict, ask the creator.
 
 ## Layout
