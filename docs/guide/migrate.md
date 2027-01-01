@@ -23,6 +23,8 @@ Move one file at a time, and start from a commit where the crate's tests pass.
 4. Run the crate's tests. They run the expanded code, so they check the move.
 5. Add more sugar by hand where the conversion stopped, and run the tests again.
 
+The skill [rustx-migrate](../../skills/rustx-migrate/SKILL.md) describes the same work for a coding agent.
+
 A file that already contains sugar-like code, such as `var x` inside a macro call, is refused with an error that names the place.
 
 ## What is converted

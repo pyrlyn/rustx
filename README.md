@@ -23,6 +23,16 @@ The `rustx-cli` command-line tool (`expand`, `fmt`, `sugar`) is built from the s
 cargo install --git https://github.com/pyrlyn/rustx --tag v0.1.0 rustx-cli
 ```
 
+### Agent skill
+
+[skills/rustx-migrate](skills/rustx-migrate/SKILL.md) tells a coding agent how to move a crate from plain Rust to rustx and how to check the result. It is in the open Agent Skills format, so copy the directory to where your agent looks for skills, for example `.claude/skills/` of your project for Claude Code:
+
+```sh
+git clone --depth 1 https://github.com/pyrlyn/rustx
+mkdir -p .claude/skills
+cp -r rustx/skills/rustx-migrate .claude/skills/
+```
+
 See the [user guide](docs/guide/README.md).
 
 Rustx is a syntax layer over Rust. It stays as close to Rust as possible and only simplifies the places people find hardest to read and write. Everything desugars into ordinary Rust through procedural macros built on `syn`; there is no custom compiler. There are two entry points: `sugar! { .. }` for the full vocabulary and attribute macros (`#[data]`, `#[display]`, `#[delegate]`, `#[newtype]`, `#[variants]`, `#[sugared]`) for code that is already valid Rust.
