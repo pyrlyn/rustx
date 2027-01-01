@@ -121,5 +121,5 @@ mod contacts {
 
 - `impl Into<String>` plus a `.into()` buried in the body became one marker on the parameter: `into String`. The conversion happens once, at the top of the function.
 - `to_string()`, `to_owned()`, `String::from` and `.into()` are four spellings of the same conversion. In fields whose type is written as `String` they disappear.
-- Where the type is not written in the input (the `HashMap` key above), the macro cannot know it, so the conversion stays explicit. See [ARCHITECTURE.md](../ARCHITECTURE.md), Limitations.
+- Where the type is not written in the input (the `HashMap` key above), the macro cannot know it, so the conversion stays explicit. See [SPEC.md](../SPEC.md#string-literals-into-string).
 - Also: `var`.

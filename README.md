@@ -39,7 +39,8 @@ Rustx is a syntax layer over Rust. It stays as close to Rust as possible and onl
 
 Status: early implementation. M0–M9 are in: every item of the catalog below works in `sugar!`, the attribute-shaped ones also as attribute macros and under `#[sugared]`; `.rustx` files desugar through `build.rs`; `rustx-cli` expands, formats (`fmt`) and converts plain Rust back into sugar (`sugar`: `var`, method generics, `rc`/`weak`, `~Trait`, `iter`, string literals, `into`, `throws`, parameter and field defaults, inline bounds). Valid Rust passes through unchanged. See the [user guide](docs/guide/README.md); later work is in [roadmap.md](roadmap.md).
 
-- [ARCHITECTURE.md](ARCHITECTURE.md): how it will be built.
+- [SPEC.md](SPEC.md): the syntax, expansion, errors and limits of each sugar item, and what the conversion from plain Rust guarantees.
+- [ARCHITECTURE.md](ARCHITECTURE.md): how it is built.
 - [research.md](research.md): why these items were chosen, with sources, and what upstream Rust already fixes.
 
 ## Performance
