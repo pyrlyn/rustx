@@ -37,6 +37,7 @@ mod guide {
         Sugared = "sugared.md",
         BuildRs = "build-rs.md",
         Cli = "cli.md",
+        Migrate = "migrate.md",
         Fmt = "fmt.md",
         DynFeature = "dyn-feature.md",
         FromLifetimes = "from-lifetimes.md",
