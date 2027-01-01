@@ -98,11 +98,7 @@ The tool stops where the expansion would differ from your code, even when the me
 | `return Err(e.into())` | `throw e` in a `throws` fn | [throws.md](https://github.com/pyrlyn/rustx/blob/main/docs/guide/throws.md) |
 | `format!("{} items", list.len())` | `$"{list.len()} items"` | [string-interpolation.md](https://github.com/pyrlyn/rustx/blob/main/docs/guide/string-interpolation.md) |
 
-<<<<<<< HEAD
 Read the page before you use an item: it shows the plain Rust the item becomes, and its limits. [SPEC.md](https://github.com/pyrlyn/rustx/blob/main/SPEC.md) has the exact syntax and every error. Do not use sugar that is not in it. [Moving a crate](https://github.com/pyrlyn/rustx/blob/main/docs/guide/migrate.md) lists everything the tool converts and what it never does.
-=======
-Read the page before you use an item: it shows the plain Rust the item becomes, and its limits. Do not use sugar that is not in the [guide](https://github.com/pyrlyn/rustx/blob/main/docs/guide/README.md). [Moving a crate](https://github.com/pyrlyn/rustx/blob/main/docs/guide/migrate.md) lists everything the tool converts and what it never does.
->>>>>>> refs/mg/base
 
 Two limits matter most for a move:
 
