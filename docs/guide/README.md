@@ -51,7 +51,7 @@ rustx = ".."
 | 23 | [Pipe operator](pipe-operator.md) | `raw \|> parse? \|> validate(_, &cfg)?` |
 | 24 | [`#[variants]` enum helpers](variants.md) | `#[variants(as_mut, into)]` |
 
-The number is the problem file's. General limits (no type information, one macro sees only its own input) are in [ARCHITECTURE.md](../../ARCHITECTURE.md), section h.
+The number is the problem file's. [SPEC.md](../../SPEC.md) has the exact syntax, expansion, errors and limits of every item. General limits (no type information, one macro sees only its own input) are in [ARCHITECTURE.md](../../ARCHITECTURE.md), section h.
 
 ## Cases
 

@@ -20,6 +20,7 @@ If an `AGENTS.md` or `CLAUDE.md` exists higher in the tree, follow it too; on co
 - `crates/rustx-macros`: the `sugar!` proc macro, a thin shell over `rustx_core::expand`.
 - `crates/rustx`: the facade users depend on; re-exports the macros and will hold runtime helpers.
 - `crates/rustx-build`: desugars `.rustx` files into `OUT_DIR` from `build.rs`, and holds the expansion and error rendering `rustx-cli expand` uses. `examples/build-rs` is a crate built that way.
+- `SPEC.md`: what each sugar item accepts, becomes and reports, and what `rustx-cli sugar` guarantees. `crates/rustx-core/tests/spec.rs` checks it.
 - `problems/`, `ARCHITECTURE.md`, `research.md`: the design. A pass implements exactly what its `problems/NN-*.md` file shows.
 
 ## Adding a sugar item
@@ -31,6 +32,7 @@ If an `AGENTS.md` or `CLAUDE.md` exists higher in the tree, follow it too; on co
 5. A compile test `crates/rustx/tests/pass/<name>.rs` that builds and runs the sugar through `sugar!`, and a `tests/fail/<name>_*.rs` for every misuse the pass reports, with its pinned `.stderr`.
 6. Errors: `syn::Error::new(span, ..)` on the offending sugar token. Generated tokens keep the span of the sugar token they replace.
 7. Valid Rust must pass through unchanged. A pass that could change the meaning of valid Rust is wrong.
+8. A section in `SPEC.md` with the syntax, the expansion, every error and the limits, or the change to it when behaviour changes.
 
 ## Gate
 

@@ -8,8 +8,8 @@
 //! asked of the passes themselves rather than of a copy of their rules: that drops an empty
 //! `::<>`, which the pass leaves to the parser, and a bare std collection such as `Vec`, which
 //! it fills with `_`. Calls inside a macro call's arguments stay, as for `var`: `syn` does not
-//! parse macro bodies. The comma-list caveat (ARCHITECTURE h) is about comparisons read as a
-//! call; the driver refuses such a file before any rule runs.
+//! parse macro bodies. The comma-list caveat (SPEC.md, expansion contract) is about comparisons
+//! read as a call; the driver refuses such a file before any rule runs.
 
 use proc_macro2::{Ident, TokenStream};
 use quote::quote;

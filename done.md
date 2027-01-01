@@ -343,3 +343,93 @@ Validation: `mise exec just@1.59.0 cargo:cargo-nextest@0.9.148 -- just check` pa
 - BUG-004. Removed the obsolete string-default restriction and exercised omitted, positional and named arguments in the guide doctest.
 
 Validation uses locked builds of both workspaces and `just msrv=nightly-2026-12-03 check` with Rust 1.99.1 for the main steps. The requested Nightly override checks compatibility with Nightly only. Rust 1.97 was unavailable locally. No dependency or toolchain pins changed.
+
+### T19.14. Reverse rule: closures after clone lets back to capture lists
+
+`passes/capture_lists.rs` (problem 11) turns `move[a.clone(), b.clone()] || body` into `{ let a = a.clone(); let b = b.clone(); move || body }`, the form people already write by hand. The rule turns such a block back into a capture list.
+
+Done when: `sugar/capture_lists.rs` converts a block made only of `let x = <expr of x>;` statements followed by a `move` closure tail, exactly as the pass builds it; anything else in the block (other statements, a non-`move` closure, a `let` with a pattern or type) stays; unit tests, a `rustx-cli sugar` snapshot case and a line in `docs/guide/capture-lists.md` and `docs/guide/cli.md`.
+
+Done: merged in #36. `sugar/capture_lists.rs` turns a block of `let` bindings with a `move` closure tail into `move[..]` when the pass builds exactly that block; anything else in the block keeps it. Unit tests, a CLI fixture and `docs/guide/capture-lists.md` cover it.
+
+### T19.18. Reverse rule: newtype impls back to `#[newtype]`
+
+`passes/newtype.rs` (problem 20) gives a one-field tuple struct `new` and one impl per flag (`deref`, `display`, `from_str`, `validate = f`). The rule turns a struct followed by exactly those impls into the attribute with the matching flags.
+
+Done when: every combination of flags the pass supports converts back, impls the pass would not generate keep the struct as written; unit tests, a snapshot case, and `docs/guide/newtype.md` and `docs/guide/cli.md` updated.
+
+Done: merged in #42. `sugar/newtype.rs` turns a one-field tuple struct followed by the `new` and the flag impls the pass generates into `#[newtype(..)]`. Unit tests, a CLI fixture and `docs/guide/newtype.md` cover it.
+
+### T19.19. Reverse rule: forwarding impls back to `#[delegate]`
+
+`passes/delegate.rs` (problem 07) gives a struct a trait impl forwarding every method to a field marked `#[delegate(Trait)]`. The rule marks the field and removes an impl of exactly that shape, for the std traits in the pass's table and traits declared in the same file.
+
+Done when: a forwarding impl the pass would generate converts; an impl that forwards only some methods, adapts arguments or results, or names a trait the pass cannot list stays; unit tests, a snapshot case, and `docs/guide/delegate.md` and `docs/guide/cli.md` updated.
+
+Done: merged in #43. `sugar/delegate.rs` marks the field and removes an impl that forwards every required method exactly as the pass does. Unit tests, a CLI fixture and `docs/guide/delegate.md` cover it.
+
+### T19.20. Reverse rule: constructor, getters and builder back to `#[data]`
+
+`passes/data.rs` (problem 08) gives a struct with named fields a constructor, getters, optional setters and an optional builder. The rule turns a struct followed by exactly that code into `#[data]` with the matching flags. Lowest value of the rules: hand-written impls rarely match the generated code token for token.
+
+Done when: every flag combination the pass supports converts back, and code that differs in any way (docs, attributes, order, an extra method) stays; unit tests, a snapshot case, and `docs/guide/data.md` and `docs/guide/cli.md` updated.
+
+Done: merged in #41. `sugar/data.rs` turns a struct followed by exactly the generated constructor, getters, setters and builder into `#[data(..)]`. Unit tests, a CLI fixture and `docs/guide/data.md` cover it.
+
+### T19.21. Round-trip tests over every expansion
+
+Each rule has its own tests; nothing yet checks the conversion as a whole. For every snapshot case in `crates/rustx-core/tests/cases/` and every Rust example in `docs/guide/`, expand it, run `sugar` on the result and expand again: the tokens must equal the first expansion, and `sugar` on the expansion must give back the original sugar wherever a rule covers every item it uses. A file no rule matches must come back byte for byte.
+
+Done when: such a test runs under `just check`, lists the cases it expects to round-trip fully, and fails on any mismatch with the case name and a diff.
+
+Done: #88. `crates/rustx-core/tests/round_trip.rs` expands every snapshot case and guide example, converts the result back and expands it again. It lists the cases that come back as written and those no rule matches, and fails in both directions.
+
+### T19.22. User docs: migrating plain Rust to rustx
+
+`docs/guide/cli.md` lists the reverse rules in one long sentence. Users need a page that walks through moving an existing crate: run `rustx-cli sugar`, read the result, check it with `rustx-cli expand` and the crate's tests, and know what stays as written and why.
+
+Done when: `docs/guide/migrate.md` shows a before/after example per reverse rule (examples compiled as doc tests, like the other guide pages), the list of sugar that is never produced by the conversion with the reason (from the T19 card), and a short workflow; `docs/guide/README.md` and `cli.md` link to it, and `cli.md` keeps only the command reference.
+
+Done: #88. `docs/guide/migrate.md` has an example for each reverse rule, the sugar that is never produced and a workflow. Its examples are doc tests, and the round-trip test compares them with what the conversion prints.
+
+### T19.23. Specification of the rustx syntax and the conversion contract
+
+The design lives in `ARCHITECTURE.md` and `problems/`, and the user-facing behaviour in `docs/guide/`, but no single document states normatively what each sugar item accepts, what it expands to, which errors it reports, and what `rustx-cli sugar` guarantees. Agents and tools need one.
+
+Done when: `SPEC.md` at the repo root defines, per sugar item, its grammar, its expansion and its errors, links each to its problem file and guide page, and states the conversion contract (a rule edits only when the result expands to the original tokens; comments and layout outside edits survive byte for byte; the list of items never produced). `ARCHITECTURE.md` and `README.md` link to it instead of restating it. A test checks that every pass in `passes/mod.rs` and every rule in `sugar/mod.rs` has a section, so the spec cannot fall behind.
+
+Done: `SPEC.md` has a section for each sugar item with its syntax, expansion, errors and limits, and the expansion and conversion contracts. `ARCHITECTURE.md` no longer repeats the expansions and the limits of single items. `crates/rustx-core/tests/spec.rs` checks that every pass and reverse rule has a section, that each example expands to the code below it, that every error pinned by a compile-fail test is listed, that no listed error is stale, and that links resolve.
+
+### T19.24. Agent skills for converting plain Rust to rustx
+
+Agents should be able to move a crate onto rustx on their own. A skill tells them how: when to use `rustx-cli sugar`, how to verify the result (`rustx-cli expand`, `cargo check`, the crate's tests), how to wire `rustx` into the crate (`sugar!`, `#[sugared]` or `.rustx` files via `build.rs`), and which sugar they may add by hand where the conversion stops, using `SPEC.md` and the guide pages as the reference.
+
+Done when: the repo ships the skill(s) in the open Agent Skills format (`skills/<name>/SKILL.md` with frontmatter, plus any scripts they call), the README says how to install them, and a test runs the skill's verification steps on a fixture crate so the instructions cannot rot.
+
+Done: #89. `skills/rustx-migrate/SKILL.md` and its installation in the README. `crates/rustx-cli/tests/skill.rs` runs the commands of the skill on a small crate.
+
+### T19. Convert plain Rust into rustx sugar
+
+The reverse of `expand`: take existing Rust written without sugar and rewrite it into the rustx form, so old code can adopt the syntax without a manual rewrite. One reverse rule per sugar item that has a pass; a rule fires only when the code is exactly what that pass would generate (e.g. `x: Option<T>` + `unwrap_or(..)` back to `x: T = ..`, `let mut` back to `var`). Anything it cannot prove equivalent stays as written.
+
+Done when: a `rustx-cli sugar <file>` command (or the M9 CLI, if it lands first) prints the converted source; for every reverse rule a test shows `expand(sugar(x))` is token-equal to `x` after normalisation, and valid Rust with no matching shape comes back unchanged; snapshot cases cover each rule. Too big for one task: split into a shared driver plus one subtask per sugar item when claimed.
+
+Split when claimed: T19.1 is the shared driver with the first rule; the other reverse rules become T19.2 onward, one per sugar item, once the driver has landed.
+
+The driver and the rules T19.2–T19.13 have landed. T19.14–T19.20 are the remaining reverse rules, T19.21–T19.24 the tests, docs, spec and agent skills around the whole conversion. T19 closes when they all have.
+
+Covered without a rule of their own: `call_defaults` (the `param_defaults` rule converts the calls, T19.8); `from_attribute` (only another spelling of `from` variants, T19.17 covers it); `access`, `attr_flags`, `impl_header`, `item_lists`, `macro_args`, `signatures` and `typed_positions` (helpers shared by passes, not sugar items).
+
+Not reversed, because no plain Rust is what the pass generates, so the driver's token check can never accept an edit:
+
+- `shared`: generates `::rustx::Shared`, not `Arc<Mutex<T>>` with `.lock().unwrap()`.
+- `throw`: generates `Err(Into::into(e))`; see `sugar/throws.rs`.
+- `widen`: generates `<u32 as From<u16>>::from(x)`, not `.into()` or `u32::from(x)`.
+- `from_lifetimes`: generates the lifetime `'__rustx_from_<param>`; plain code names its own (`'a`).
+- `borrows`: generates the lifetime `'__rustx_borrows`, same reason.
+- `derive_presets`: the reverse would have to invent a preset name, a refactoring choice rather than an exact inverse.
+- `dyn_traits`: the reverse only matches code that already uses `dynosaur` by hand.
+
+Reversing them needs a driver check that compares up to lifetime renaming and call spelling, which is a separate design question, not part of T19.
+
+Done: `rustx-cli sugar` has a reverse rule for every item that plain Rust can match (T19.1 to T19.20), with round-trip tests, a migration page, a specification and an agent skill (T19.21 to T19.24). The items without a rule, and why, are in the conversion contract of `SPEC.md`.
