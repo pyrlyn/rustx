@@ -26,5 +26,9 @@ prettyplease.workspace = true
 name = "sugar"
 required-features = ["sugar"]
 
+[[test]]
+name = "round_trip"
+required-features = ["sugar"]
+
 [lints]
 workspace = true
